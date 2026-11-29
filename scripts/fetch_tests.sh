@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Downloads the external 6502 test suites into testdata/ (git-ignored).
 #
-#   testdata/65x02/            SingleStepTests (6502/v1, nes6502/v1 and wdc65c02/v1): per-opcode JSON,
+#   testdata/65x02/            SingleStepTests (6502, nes6502 and the three 65C02 makers, v1): per-opcode JSON,
 #                              cycle-by-cycle
 #   testdata/6502_65C02_functional_tests/   Klaus Dormann's functional tests
 #   testdata/amb5l_ca65/       ca65 port of Dormann's sources; we build the
@@ -22,13 +22,15 @@ clone() { # clone <url> <dir>: shallow clone, or update if already present
 
 # The SingleStepTests repo is 5.7 GB, covering many CPU variants, but only the
 # plain 6502 folder (1 GB, about 190 MB to download), the NES one (the 2A03) and
-# the WDC 65C02 one are used, so fetch only those.
+# the three 65C02 ones (WDC, Rockwell, Synertek) are used, so fetch only those.
 if [ ! -d testdata/65x02/.git ]; then
     git clone --depth 1 --filter=blob:none --sparse \
         https://github.com/SingleStepTests/65x02.git testdata/65x02
-    git -C testdata/65x02 sparse-checkout set 6502/v1 nes6502/v1 wdc65c02/v1
+    git -C testdata/65x02 sparse-checkout set 6502/v1 nes6502/v1 wdc65c02/v1 \
+        rockwell65c02/v1 synertek65c02/v1
 else
-    git -C testdata/65x02 sparse-checkout set 6502/v1 nes6502/v1 wdc65c02/v1
+    git -C testdata/65x02 sparse-checkout set 6502/v1 nes6502/v1 wdc65c02/v1 \
+        rockwell65c02/v1 synertek65c02/v1
     git -C testdata/65x02 pull --ff-only
 fi
 clone https://github.com/Klaus2m5/6502_65C02_functional_tests.git \
