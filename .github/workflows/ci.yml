@@ -33,13 +33,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      # The 6502 crate is also for embedded and WASM use: check it builds
-      # without std (on a target that has none) and with each feature.
-      - run: rustup target add thumbv7em-none-eabi
-      - run: cargo build -p m6502 --no-default-features --target thumbv7em-none-eabi
-      - run: cargo build -p m6502 --all-features
-      - run: cargo publish -p m6502 --dry-run --allow-dirty
+      - run: cargo clippy --all-targets -- -D warnings
 
   test:
     name: Tests
@@ -49,29 +43,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install system libraries (sound) and cc65 (builds the decimal test)
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev cc65
+      - name: Install system libraries (sound)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - uses: Swatinem/rust-cache@v2
 
-      # The SingleStepTests are about 1 GB. Keep them in the cache, keyed on the
-      # upstream commit, so they are downloaded once and again only when the
-      # upstream tests change.
-      - name: Find the current SingleStepTests commit
-        id: singlestep
-        run: echo "sha=$(git ls-remote https://github.com/SingleStepTests/65x02 HEAD | cut -f1)" >> "$GITHUB_OUTPUT"
-      - name: Cache the SingleStepTests
-        uses: actions/cache@v6
-        with:
-          path: testdata/65x02
-          key: singlestep-${{ steps.singlestep.outputs.sha }}
-
-      - name: Get the CPU test suites
-        run: ./scripts/fetch_tests.sh
       - name: Get the software archive and build the game disks the tests use
         run: ./scripts/make_all_games.sh
 
       - name: Run the tests
-        run: cargo test --workspace --no-fail-fast 2>&1 | tee test.log
+        run: cargo test --no-fail-fast 2>&1 | tee test.log
 
       - name: Summarise
         if: always()
@@ -121,8 +101,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: llvm-tools-preview
-      - name: Install system libraries (sound) and cc65 (builds the decimal test)
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev cc65
+      - name: Install system libraries (sound)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - uses: Swatinem/rust-cache@v2
         with:
           key: coverage
@@ -130,22 +110,11 @@ jobs:
         with:
           tool: cargo-llvm-cov
 
-      # The same test data as the Tests job, so the same tests run.
-      - name: Find the current SingleStepTests commit
-        id: singlestep
-        run: echo "sha=$(git ls-remote https://github.com/SingleStepTests/65x02 HEAD | cut -f1)" >> "$GITHUB_OUTPUT"
-      - name: Cache the SingleStepTests
-        uses: actions/cache@v6
-        with:
-          path: testdata/65x02
-          key: singlestep-${{ steps.singlestep.outputs.sha }}
-      - name: Get the CPU test suites
-        run: ./scripts/fetch_tests.sh
       - name: Get the software archive and build the game disks the tests use
         run: ./scripts/make_all_games.sh
 
       - name: Run the tests, recording coverage
-        run: cargo llvm-cov --workspace --no-report --no-fail-fast
+        run: cargo llvm-cov --no-report --no-fail-fast
 
       - name: Check each module against its floor
         id: floors

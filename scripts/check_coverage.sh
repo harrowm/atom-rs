@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Checks line coverage against the floors in coverage-floors.txt.
 #
-#   cargo llvm-cov --workspace --no-report          # run the tests, recording coverage
+#   cargo llvm-cov --no-report          # run the tests, recording coverage
 #   ./scripts/check_coverage.sh           # fail if any module is below its floor
 #   ./scripts/check_coverage.sh --raise   # raise the floors to what has been reached
 #
 # Each line of coverage-floors.txt is a path prefix and the least percentage of
 # its lines that must be covered:
 #
-#   crates/m6502/src/    95
+#   src/ui/logic.rs      97
 #   src/machine/via6522.rs 85
 #
 # A floor only goes up. When tests are added and a module gets better, run with
@@ -22,7 +22,7 @@ raise=false
 
 report=$(mktemp)
 trap 'rm -f "$report"' EXIT
-cargo llvm-cov report --workspace --json --summary-only > "$report"
+cargo llvm-cov report --json --summary-only > "$report"
 
 python3 -I - "$report" "$floors" "$raise" <<'PY'
 import json, os, sys

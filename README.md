@@ -624,37 +624,28 @@ writes (the 6502 writes the old value back before the new one).
 ## Tests
 
 ```sh
-cargo test --workspace                # everything (needs the test data below)
+cargo test                            # everything (some tests need the game disks below)
 cargo test --lib                      # fast unit tests only
-cargo test -p m6502                 # the 6502 crate's own tests
-cargo test -p m6502 --test single_step         # SingleStepTests: ~2.5 million cases
-OPCODE=a9 cargo test -p m6502 --test single_step -- --nocapture   # just one opcode
-cargo test -p m6502 --test dormann -- --nocapture                 # Dormann + decimal + interrupt
 cargo test --test boot -- --nocapture                    # boot the ROMs, type BASIC lines, save states
 cargo test --test tape -- --nocapture                    # *SAVE to tape, wipe memory, *LOAD it back
 cargo test --test disk -- --nocapture                    # the real DOS lists, loads and saves on a disk image
 cargo test --test software -- --nocapture                # Chuckie Egg and Repton (needs ./scripts/make_all_games.sh first)
 ```
 
-The big CPU tests need external data, which is not stored in this repository:
-
-```sh
-./scripts/fetch_tests.sh
-```
-
-This downloads the plain-6502 part of the SingleStepTests (about 190 MB to
-download, 1 GB on disk) and Dormann's tests into `testdata/`, builds the decimal
-test with `ca65` if it is installed, and fetches a prebuilt interrupt test.
-Tests that cannot find their data print `SKIPPED` and pass, so a plain
-`cargo test` always works. Set `REQUIRE_TEST_DATA=1` to make them fail instead.
+The 6502 itself is the separate [`m6502`](https://github.com/harrowm/m6502)
+crate, which carries its own test suites (SingleStepTests, Klaus Dormann's tests,
+Bruce Clark's decimal test); see its README. This repository's tests cover the
+Atom: the ROMs booting, tape, disk, the memory map, the debugger and the games.
+Those that need the game disks (`./scripts/make_all_games.sh`) print `SKIPPED`
+and pass when they are missing, so a plain `cargo test` always works. Set
+`REQUIRE_TEST_DATA=1` to make them fail instead.
 
 ### Continuous integration
 
 GitHub Actions (`.github/workflows/ci.yml`) runs `cargo fmt --all --check`, clippy and
 the whole test suite on every push and pull request, with `REQUIRE_TEST_DATA=1`
-so that a green tick always means the tests really ran. It downloads the test
-data as above (the 1 GB of SingleStepTests is kept in the Actions cache), and
-also fetches the software archive and builds the game disks, so the tests that
+so that a green tick always means the tests really ran. It fetches the software
+archive and builds the game disks, so the tests that
 play Chuckie Egg, Repton and Asteroids and browse the SD card run there too.
 
 ## Benchmarks
@@ -671,18 +662,12 @@ silicon MacBook Air it manages about 160-175x.
 
 ```sh
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --all-targets -- -D warnings
 ```
 
 ## Project layout
 
 ```
-crates/
-  m6502/      the 6502, as a crate of its own: bus trait, opcode table,
-                addressing, instructions, interrupts, disassembler. Knows
-                nothing about the Atom, so other emulators can share it.
-                Its tests (SingleStepTests, Dormann, interrupts) live in
-                crates/m6502/tests; see its own README for how to use it.
 src/
   machine/      the Atom: memory map, 8255, 6522, 6847 timing and rendering,
                 keyboard, sound sampler, tape, 8271 disk controller, disk images,
@@ -694,7 +679,7 @@ src/
                 main.rs is the application
 tests/          boot, tape, disk, debugger and software tests
 examples/       bench.rs
-scripts/        fetch_tests.sh, get_archive.sh, make_game.sh, make_all_games.sh
+scripts/        get_archive.sh, make_game.sh, make_all_games.sh
 roms/           the Atom ROMs (see "The ROMs" below)
 testdata/       downloaded test suites (git-ignored)
 ```
@@ -720,14 +705,15 @@ map), so the project stays GPL until those are redone from independent
 sources. The character font was a copy of Atomulator's table; it is now read
 from a photograph of the ROM itself (see below), which gives the same table.
 
-The exception is the 6502 crate in `crates/m6502`, which shares nothing with
+The exception is the 6502, the [`m6502`](https://crates.io/crates/m6502) crate
+([source](https://github.com/harrowm/m6502)), which shares nothing with
 Atomulator (none of the adapted code above is in it) and is meant to be reused
 by other emulators. It is licensed under either the MIT licence or the Apache
-License 2.0, at your option (`crates/m6502/LICENSE-MIT` and `LICENSE-APACHE`).
-atom-rs uses it under the MIT terms, which is compatible with the GPL.
+License 2.0, at your option. atom-rs uses it under the MIT terms, which is
+compatible with the GPL.
 
-The test suites downloaded by `scripts/fetch_tests.sh` are not part of this
-repository and keep their own licences.
+The software archive downloaded by `scripts/get_archive.sh` is not part of this
+repository and keeps its own licence.
 
 The character font in `src/machine/font.rs` was read from the die photograph of
 the 6847's character ROM in Wikipedia's article on the Motorola 6847 (by Robcfg,
