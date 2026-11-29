@@ -321,12 +321,7 @@ impl Bus for AtomBus {
             Region::Sid => self.sid.read(addr),
             Region::RamRom => self.read_board_register(addr),
             Region::Gdos1770 => self.fdc1770.read(addr),
-            Region::Unmapped => {
-                if self.debug.log_unmapped {
-                    self.debug.note_unmapped(addr, false);
-                }
-                open_bus(addr)
-            }
+            Region::Unmapped => open_bus(addr),
         }
     }
 
@@ -355,11 +350,7 @@ impl Bus for AtomBus {
             }
             // Writes to ROM go nowhere, unless the RAM/ROM board has put RAM there.
             Region::Rom(slot) => self.memory.write_rom_area(slot, addr, value),
-            Region::Unmapped => {
-                if self.debug.log_unmapped {
-                    self.debug.note_unmapped(addr, true);
-                }
-            }
+            Region::Unmapped => {}
         }
     }
 

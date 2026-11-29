@@ -4,8 +4,6 @@ use atom_rs::machine::Atom;
 use eframe::egui;
 
 pub fn show(ui: &mut egui::Ui, atom: &mut Atom) {
-    unmapped_log(ui, atom);
-    ui.separator();
     let bus = &atom.bus;
 
     ui.heading("Video (6847)");
@@ -88,50 +86,15 @@ pub fn show(ui: &mut egui::Ui, atom: &mut Atom) {
     }
 }
 
-/// Software that touches memory or hardware the Atom does not have shows up
-/// here: a quick way to find out what a misbehaving program is missing.
-fn unmapped_log(ui: &mut egui::Ui, atom: &mut Atom) {
-    ui.heading("Unmapped memory");
-    ui.horizontal(|ui| {
-        ui.checkbox(&mut atom.bus.debug.log_unmapped, "Log accesses");
-        if ui.small_button("Clear").clicked() {
-            atom.bus.debug.unmapped.clear();
-        }
-    });
-    // Group by page (the high byte of the address).
-    let mut pages: std::collections::BTreeMap<u8, (usize, u32, u32)> = Default::default();
-    for (&addr, &(reads, writes)) in &atom.bus.debug.unmapped {
-        let page = pages.entry((addr >> 8) as u8).or_default();
-        page.0 += 1;
-        page.1 += reads;
-        page.2 += writes;
-    }
-    if pages.is_empty() {
-        ui.label("(none)");
-    }
-    for (page, (addresses, reads, writes)) in pages.iter().take(12) {
-        ui.monospace(format!(
-            "{page:02X}xx: {addresses:3} addresses  {reads} reads  {writes} writes"
-        ));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn the_window_draws_with_and_without_the_unmapped_log() {
+    fn the_window_draws() {
         let ctx = egui::Context::default();
         let mut atom = Atom::new();
-        for log in [false, true] {
-            atom.bus.debug.log_unmapped = log;
-            if log {
-                atom.bus.debug.note_unmapped(0x9F00, false);
-                atom.bus.debug.note_unmapped(0x9F00, true);
-            }
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| show(ui, &mut atom));
-            output.textures_delta.clear();
-        }
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| show(ui, &mut atom));
+        output.textures_delta.clear();
     }
 }

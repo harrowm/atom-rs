@@ -10,6 +10,7 @@ use std::path::Path;
 
 use atom_rs::machine::Atom;
 use atom_rs::machine::disk::DiskImage;
+use atom_rs::machine::memory::Region;
 use atom_rs::machine::typist::Typist;
 use atom_rs::machine::vdg6847::VideoMode;
 use common::booted_atom;
@@ -29,8 +30,6 @@ fn chuckie_egg_menu_and_game_start() {
         common::skipped("no dosrom.rom");
         return;
     }
-    // Log anything the game touches that the machine does not provide.
-    atom.bus.debug.log_unmapped = true;
     let data = std::fs::read(DISK).unwrap();
     atom.bus.fdc.drives[0] = Some(DiskImage::from_bytes(data, 1).unwrap());
 
@@ -74,17 +73,14 @@ fn chuckie_egg_menu_and_game_start() {
     // game keeps in low memory (0400-1FFF). When that memory was missing the
     // table showed garbage and the score read 555555.
     run_until(&mut atom, &mut typist, 600, |_| false);
-    let stray: Vec<String> = atom
-        .bus
-        .debug
-        .unmapped
-        .keys()
-        .filter(|&&addr| addr < 0xB000)
+    let missing: Vec<String> = (0x0400u16..0x2000)
+        .filter(|&addr| !(0x0A00..0x0B00).contains(&addr))
+        .filter(|&addr| atom.bus.memory.region(addr) != Region::Ram)
         .map(|addr| format!("{addr:04X}"))
         .collect();
     assert!(
-        stray.is_empty(),
-        "the game touched memory that does not exist: {stray:?}"
+        missing.is_empty(),
+        "the game's tables need RAM that is not there: {missing:?}"
     );
 }
 

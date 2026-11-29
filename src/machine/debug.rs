@@ -126,12 +126,6 @@ pub struct Debugger {
     pub target: Option<u16>,
     /// Set when the machine stops; the front end reads and clears it.
     pub stop: Option<StopReason>,
-    /// Count accesses to addresses that nothing answers (see [`Debugger::unmapped`]).
-    pub log_unmapped: bool,
-    /// For each unmapped address touched while `log_unmapped` was on:
-    /// `(reads, writes)`. Software that expects hardware or RAM we do not
-    /// provide shows up here.
-    pub unmapped: BTreeMap<u16, (u32, u32)>,
     /// When set, the next instruction runs even if it is at a breakpoint.
     /// Without this you could never resume from a breakpoint.
     pub skip_breakpoint_once: bool,
@@ -222,16 +216,6 @@ impl Debugger {
     /// The accesses recorded since the last call, oldest first.
     pub fn take_trace_log(&mut self) -> Vec<TraceHit> {
         std::mem::take(&mut self.trace_log)
-    }
-
-    /// Called by the bus for an access to unmapped memory (only when logging).
-    pub fn note_unmapped(&mut self, addr: u16, write: bool) {
-        let counts = self.unmapped.entry(addr).or_default();
-        if write {
-            counts.1 += 1;
-        } else {
-            counts.0 += 1;
-        }
     }
 
     /// Called by the bus on every access (only if something is watching).
@@ -490,17 +474,6 @@ mod tests {
         assert_eq!(log.len(), MAX_TRACE_LOG);
         assert_eq!(log.first().unwrap().cycle, 50);
         assert_eq!(log.last().unwrap().cycle, MAX_TRACE_LOG as u64 + 49);
-    }
-
-    #[test]
-    fn unmapped_accesses_are_counted_per_address_and_direction() {
-        let mut debugger = Debugger::default();
-        debugger.note_unmapped(0x9F00, false);
-        debugger.note_unmapped(0x9F00, false);
-        debugger.note_unmapped(0x9F00, true);
-        debugger.note_unmapped(0x9F01, true);
-        assert_eq!(debugger.unmapped[&0x9F00], (2, 1));
-        assert_eq!(debugger.unmapped[&0x9F01], (0, 1));
     }
 
     #[test]

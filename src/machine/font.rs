@@ -1,14 +1,11 @@
-//! The 6847 character generator: 64 characters, each 12 scanlines of 8 pixels.
+//! The 6847 character generator rom: 64 characters, each 12 scanlines of 8 pixels.
 //!
 //! Character code `n` (0-63) starts at byte `n * 12`. In each byte bit 7 is the
 //! leftmost pixel. Codes 0-31 are `@A-Z[\]`, an up arrow and a left arrow, and
 //! 32-63 are space, the punctuation and the digits.
 //!
 //! The dot patterns were read from the die photograph of the MC6847's character
-//! ROM in Wikipedia's article on the Motorola 6847
-//! (`File:MC6847_Character_ROM_memory_organization.png` by Robcfg, CC BY-SA 4.0),
-//! which has a white dot on every set bit. Each 5 x 7 pattern sits two columns in
-//! and three rows down in the 8 x 12 cell, as the MC6847 data sheet says (page 18).
+//! ROM in Wikipedia's article on the Motorola 6847.
 
 pub const GLYPH_HEIGHT: usize = 12;
 

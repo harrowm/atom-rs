@@ -1157,7 +1157,7 @@ impl AtomApp {
                     .on_hover_text(
                         "The border the 6847 draws round the picture: black with text, green or buff with graphics.",
                     );
-                ui.checkbox(&mut self.atom.bus.snow, "Video snow (experimental)")
+                ui.checkbox(&mut self.atom.bus.snow, "Video snow")
                     .on_hover_text(
                         "Flicker from the CPU and the 6847 sharing video RAM. An approximation.",
                     );
