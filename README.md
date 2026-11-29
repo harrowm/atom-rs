@@ -624,11 +624,12 @@ writes (the 6502 writes the old value back before the new one).
 ## Tests
 
 ```sh
-cargo test                            # everything (needs the test data below)
+cargo test --workspace                # everything (needs the test data below)
 cargo test --lib                      # fast unit tests only
-cargo test --test single_step         # SingleStepTests: ~2.5 million cases
-OPCODE=a9 cargo test --test single_step -- --nocapture   # just one opcode
-cargo test --test dormann -- --nocapture                 # Dormann + decimal + interrupt
+cargo test -p m6502                 # the 6502 crate's own tests
+cargo test -p m6502 --test single_step         # SingleStepTests: ~2.5 million cases
+OPCODE=a9 cargo test -p m6502 --test single_step -- --nocapture   # just one opcode
+cargo test -p m6502 --test dormann -- --nocapture                 # Dormann + decimal + interrupt
 cargo test --test boot -- --nocapture                    # boot the ROMs, type BASIC lines, save states
 cargo test --test tape -- --nocapture                    # *SAVE to tape, wipe memory, *LOAD it back
 cargo test --test disk -- --nocapture                    # the real DOS lists, loads and saves on a disk image
@@ -649,7 +650,7 @@ Tests that cannot find their data print `SKIPPED` and pass, so a plain
 
 ### Continuous integration
 
-GitHub Actions (`.github/workflows/ci.yml`) runs `cargo fmt --check`, clippy and
+GitHub Actions (`.github/workflows/ci.yml`) runs `cargo fmt --all --check`, clippy and
 the whole test suite on every push and pull request, with `REQUIRE_TEST_DATA=1`
 so that a green tick always means the tests really ran. It downloads the test
 data as above (the 1 GB of SingleStepTests is kept in the Actions cache), and
@@ -669,31 +670,36 @@ silicon MacBook Air it manages about 160-175x.
 ## Code quality checks
 
 ```sh
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 ## Project layout
 
 ```
+crates/
+  m6502/      the 6502, as a crate of its own: bus trait, opcode table,
+                addressing, instructions, interrupts, disassembler. Knows
+                nothing about the Atom, so other emulators can share it.
+                Its tests (SingleStepTests, Dormann, interrupts) live in
+                crates/m6502/tests.
 src/
-  cpu/          the 6502: bus trait, opcode table, addressing, instructions,
-                interrupts, disassembler. Knows nothing about the Atom.
   machine/      the Atom: memory map, 8255, 6522, 6847 timing and rendering,
                 keyboard, sound sampler, tape, 8271 disk controller, disk images,
                 save states, .atm files, debugger support,
                 and the Atom that ties it together.
   ui/           egui front end: main window, key mapping, audio output,
                 debugger windows.
-  lib.rs        the library (cpu + machine); main.rs is the application
-tests/          SingleStepTests, Dormann tests, boot, tape and disk tests
+  lib.rs        the library (machine, and the 6502 re-exported as `cpu`);
+                main.rs is the application
+tests/          boot, tape, disk, debugger and software tests
 examples/       bench.rs
 scripts/        fetch_tests.sh, get_archive.sh, make_game.sh, make_all_games.sh
 roms/           the Atom ROMs (see "The ROMs" below)
 testdata/       downloaded test suites (git-ignored)
 ```
 
-Dependencies point one way: `ui` uses `machine`, which uses `cpu`.
+Dependencies point one way: `ui` uses `machine`, which uses `m6502`.
 
 ## Credits
 

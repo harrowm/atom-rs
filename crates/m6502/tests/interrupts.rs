@@ -6,7 +6,7 @@
 
 use std::collections::VecDeque;
 
-use atom_rs::cpu::{Bus, Cpu, RamBus, flags};
+use m6502::{Bus, Cpu, RamBus, flags};
 
 const IRQ_HANDLER: u16 = 0x3000;
 const NMI_HANDLER: u16 = 0x4000;

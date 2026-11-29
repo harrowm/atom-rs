@@ -32,8 +32,8 @@ jobs:
       - name: Install system libraries (sound)
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
 
   test:
     name: Tests
@@ -65,7 +65,7 @@ jobs:
         run: ./scripts/make_all_games.sh
 
       - name: Run the tests
-        run: cargo test --no-fail-fast 2>&1 | tee test.log
+        run: cargo test --workspace --no-fail-fast 2>&1 | tee test.log
 
       - name: Summarise
         if: always()
@@ -139,7 +139,7 @@ jobs:
         run: ./scripts/make_all_games.sh
 
       - name: Run the tests, recording coverage
-        run: cargo llvm-cov --no-report --no-fail-fast
+        run: cargo llvm-cov --workspace --no-report --no-fail-fast
 
       - name: Check each module against its floor
         id: floors

@@ -17,10 +17,10 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use atom_rs::cpu::{Bus, Cpu};
+use m6502::{Bus, Cpu};
 use serde::Deserialize;
 
-const TEST_DIR: &str = "testdata/65x02/6502/v1";
+const TEST_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/65x02/6502/v1");
 
 /// The processor/memory state as stored in the JSON files.
 #[derive(Deserialize)]

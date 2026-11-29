@@ -5,8 +5,12 @@ edition = "2024"
 description = "A cycle-accurate Acorn Atom emulator (learning project)"
 license = "GPL-2.0-only"
 
+[workspace]
+members = ["crates/m6502"]
+
 [dependencies]
 cpal = "0.18.2"
+m6502 = { path = "crates/m6502" }
 eframe = "0.37.0"
 flate2 = "1.1.11"
 png = "0.18.1"

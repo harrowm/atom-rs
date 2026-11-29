@@ -1,8 +1,9 @@
 //! Acorn Atom emulator.
 //!
-//! The crate is split into modules with a strict dependency direction:
-//! `ui` -> `machine` -> `cpu`. The `cpu` module must never import from
-//! `machine` or `ui`, so it can be tested on its own.
+//! The code is split with a strict dependency direction:
+//! `ui` -> `machine` -> `cpu`. The 6502 lives in its own crate, `m6502`
+//! (in `crates/m6502`), which knows nothing about the Atom and is shared
+//! with other emulators; it is re-exported here as `cpu`.
 
-pub mod cpu;
+pub use m6502 as cpu;
 pub mod machine;

@@ -13,9 +13,12 @@ mod common;
 
 use std::path::Path;
 
-use atom_rs::cpu::{Bus, Cpu, RamBus};
+use m6502::{Bus, Cpu, RamBus};
 
-const TEST_DIR: &str = "testdata/6502_65C02_functional_tests/bin_files";
+const TEST_DIR: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../testdata/6502_65C02_functional_tests/bin_files"
+);
 
 /// Safety net so a broken CPU cannot loop forever without a trap.
 const MAX_INSTRUCTIONS: u64 = 200_000_000;
@@ -75,7 +78,10 @@ fn functional_test() {
 /// builds a binary with ca65 from the ca65 port of the source.
 #[test]
 fn decimal_test() {
-    let image = Path::new("testdata/amb5l_ca65/ca65/6502_decimal_test.bin");
+    let image = Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../testdata/amb5l_ca65/ca65/6502_decimal_test.bin"
+    ));
     if !image.exists() {
         common::skipped(format!(
             "{image:?} not found. Run scripts/fetch_tests.sh (needs ca65)."
@@ -150,7 +156,10 @@ impl Bus for InterruptTestBus {
 /// is switched off (the original is known to depend on real-chip timing).
 #[test]
 fn interrupt_test() {
-    let image = Path::new("testdata/mre_interrupt/6502_interrupt_test.bin");
+    let image = Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../testdata/mre_interrupt/6502_interrupt_test.bin"
+    ));
     if !image.exists() {
         common::skipped(format!(
             "{image:?} not found. Run scripts/fetch_tests.sh first."
