@@ -6,6 +6,16 @@
 ![Coverage](badges/coverage.svg)
 ![Rust 2024](https://img.shields.io/badge/rust-2024%20edition-orange.svg)
 
+<p align="center">
+  <img src="docs/chuckie-egg.png" alt="Chuckie Egg running in atom-rs" width="640"><br>
+  <em>Chuckie Egg, loaded from the Atom Software Archive through the emulated AtoMMC SD card.</em>
+</p>
+
+<p align="center">
+  <img src="docs/debugger.jpg" alt="The debugger windows" width="900"><br>
+  <em>The debugger: memory, disassembly, CPU, breakpoints, chip registers, instruction history and the command box, each in its own window.</em>
+</p>
+
 A cycle-accurate emulator of the Acorn Atom (1980), originally written as an
 exercise in learning Rust, it quickly expanded into a full modern Atom emulator:
 
@@ -65,10 +75,6 @@ On Windows use Command Prompt or PowerShell (`cd` to the unpacked folder first).
 Double-clicking the program starts it with no options. Your settings and the
 archive are kept in `.config\atom-rs` and `.cache\atom-rs` in your home folder
 (`C:\Users\you` on Windows).
-
-To make a release (for the maintainer): `git tag v0.1.0 && git push --tags`.
-The *Release* workflow builds every platform and publishes the archives with
-checksums.
 
 ## Requirements
 
