@@ -10,7 +10,7 @@ members = ["crates/m6502"]
 
 [dependencies]
 cpal = "0.18.2"
-m6502 = { path = "crates/m6502" }
+m6502 = { path = "crates/m6502", features = ["serde"] }
 eframe = "0.37.0"
 flate2 = "1.1.11"
 png = "0.18.1"

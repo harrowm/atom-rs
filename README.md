@@ -682,7 +682,7 @@ crates/
                 addressing, instructions, interrupts, disassembler. Knows
                 nothing about the Atom, so other emulators can share it.
                 Its tests (SingleStepTests, Dormann, interrupts) live in
-                crates/m6502/tests.
+                crates/m6502/tests; see its own README for how to use it.
 src/
   machine/      the Atom: memory map, 8255, 6522, 6847 timing and rendering,
                 keyboard, sound sampler, tape, 8271 disk controller, disk images,
@@ -719,6 +719,12 @@ after reading its source (the AtoMMC and RAM/ROM board behaviour, the memory
 map), so the project stays GPL until those are redone from independent
 sources. The character font was a copy of Atomulator's table; it is now read
 from a photograph of the ROM itself (see below), which gives the same table.
+
+The exception is the 6502 crate in `crates/m6502`, which shares nothing with
+Atomulator (none of the adapted code above is in it) and is meant to be reused
+by other emulators. It is licensed under either the MIT licence or the Apache
+License 2.0, at your option (`crates/m6502/LICENSE-MIT` and `LICENSE-APACHE`).
+atom-rs uses it under the MIT terms, which is compatible with the GPL.
 
 The test suites downloaded by `scripts/fetch_tests.sh` are not part of this
 repository and keep their own licences.

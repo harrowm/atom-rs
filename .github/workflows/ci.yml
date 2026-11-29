@@ -34,6 +34,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      # The 6502 crate is also for embedded and WASM use: check it builds
+      # without std (on a target that has none) and with each feature.
+      - run: rustup target add thumbv7em-none-eabi
+      - run: cargo build -p m6502 --no-default-features --target thumbv7em-none-eabi
+      - run: cargo build -p m6502 --all-features
+      - run: cargo publish -p m6502 --dry-run --allow-dirty
 
   test:
     name: Tests
