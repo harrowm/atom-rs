@@ -6,26 +6,22 @@
 ![Coverage](badges/coverage.svg)
 ![Rust 2024](https://img.shields.io/badge/rust-2024%20edition-orange.svg)
 
-A cycle-accurate emulator of the Acorn Atom (1980), written as a learning
-project. The code is meant to be read: small modules, one idea per function,
-and comments that explain the hardware being modelled.
+A cycle-accurate emulator of the Acorn Atom (1980), originally written as an
+exercise in learning Rust, it quickly expanded into a full modern Atom emulator:
 
-* **CPU:** a 6502 core that makes every bus access (including the "dummy"
-  ones) in the same order as the real chip. It passes all of Tom Harte's
-  SingleStepTests, Klaus Dormann's functional and interrupt tests, and Bruce
-  Clark's decimal-mode test.
+* **CPU:** a 6502 core with extensive automated testing: it passes all of Tom
+  Harte's SingleStepTests, Klaus Dormann's functional and interrupt tests, and
+  Bruce Clark's decimal-mode test.
 * **Machine:** 8255 PPI (keyboard, video mode, speaker), 6522 VIA, 6847 video
   (drawn scanline by scanline, all text and graphics modes), memory map
   modelled on [Atomulator](https://github.com/hoglet67/Atomulator).
 * **Front end:** [egui/eframe](https://github.com/emilk/egui) window with a
   debugger made of separate windows.
-* **Sound and tape:** the speaker plays through your sound card (cpal). Tapes
+* **Sound and tape:** the speaker plays through cpal. Tapes
   load from `.uef` files (also gzipped) or `.csw` files (a recording of the
   actual signal), there is a tape catalogue window, and the Atom can record
   `*SAVE`s to a new `.uef`. `.atm` programs can be loaded straight into memory.
-* **Memory:** the Atom is emulated with its RAM expansion by default (about 31K:
-  `0000-09FF` and `0B00-7FFF`, with the disk controller at `0A00`), since a lot
-  of software keeps its variables in the low pages. Six RAM sizes, from a bare
+* **Memory:** the Atom is emulated with its RAM expansion by default. Six RAM sizes, from a bare
   1K Atom up, can be chosen from the **Hardware** menu. The Ramoth RAM/ROM board
   (switchable ROMs and RAM at `A000`) is emulated in SD card mode.
 * **Disks:** an Intel 8271 floppy controller with `.ssd` and `.dsd` disk
@@ -179,17 +175,14 @@ file into whatever folder you use as the card.) A read-only image mounts but
 refuses writes. Chuckie Egg loads and runs from the SD card, from a floppy
 image, with GDOS, and from an image on the card through SDDOS.
 
-### Running single games from disk images (the manual way)
+### Extracting disk images from the archive
 
-If you prefer floppy disk images, or want a game that insists on one, you can
-extract a game from the archive and pack it into an `.ssd` yourself.
+If you prefer floppy disk images, there is a script to extract a small set of
+games from the archive. For each, the command line to run the game is given. It
+loads the game into memory, then uses the "auto-typist" feature to start it. The
+script is easily adapted to extract other titles.
 
-The [Atom Software Archive](https://github.com/hoglet67/AtomSoftwareArchive)
-is a huge library of Atom software, kept at stardot.org.uk. Each program in it
-is stored as a file with a small header (the `.atm` format). Many of the games
-are conversions by Kees van Oss for Retro Software (the `RS/` folders), made to
-run from an SD card interface. This emulator reads them from a floppy disk
-instead, so there are two steps: **make a disk**, then **run it**.
+There are two steps: **make a disk**, then **run it**.
 
 **1. Make the disks** (once). This downloads the archive (about 17 MB, kept in
 `testdata/`, not in this repository) and packs each game onto a disk image in
@@ -245,8 +238,7 @@ A few notes:
   is one file or a folder works with `./scripts/make_game.sh AF/PANIC panic`
   (a path under `ASA/`, then a disk name). For a folder the loader is usually
   called `RUNME` or `LOADER`. Some games may need hardware the emulator does not
-  have yet (a joystick, say); the *Chip registers* debug window's
-  *Unmapped memory* log shows what a game reaches for.
+  have yet (a joystick, say).
 
 ### Starting a program from the command line
 
@@ -355,11 +347,6 @@ has reset, pause and a speed slider from 0.1x to 100x (the status bar shows
 the speed actually achieved; click `1x` to go back to real speed). **View**
 toggles integer scaling. **Debug** opens the debugger windows.
 
-The **Chip registers** debug window has an *Unmapped memory* log: switch it on and it
-lists every address the running program touched that the Atom has nothing at.
-That is how a missing-RAM bug in Chuckie Egg was found, and it is a quick way
-to see what a misbehaving program expects.
-
 Try: `PRINT 2+2`, or `10 PRINT "HELLO"` then `RUN`.
 
 ### The machine: Hardware > Machine
@@ -459,11 +446,10 @@ shows.
 ### Video snow
 
 Real Atoms flicker a little when the CPU uses video RAM while the 6847 is
-reading it. *Hardware > Video snow (experimental)* models this: if the CPU
+reading it. *Hardware > Video snow* models this: if the CPU
 reads or writes video RAM at the moment the 6847 is fetching a byte, the
-picture shows the CPU's byte there. It is an approximation, off by default;
-it was compared with a video of a real Atom running Early Warning and makes the
-same short, byte-wide dashes at about the same rate.
+picture shows the CPU's byte there. It is an approximation, off by default,
+matched visually to a YouTube video of a real Atom.
 
 ### Disk write protection
 
@@ -706,7 +692,7 @@ Dependencies point one way: `ui` uses `machine`, which uses `cpu`.
 ## Credits
 
 The memory map, peripheral behaviour and video behaviour follow Tom Walker's
-Atomulator. The character font is read from a die photograph of the 6847's ROM
+Atomulator. The Atom Software Archive is maintained by Hoglet. The character font is read from a die photograph of the 6847's ROM
 by Robcfg (see the licence section). CPU tests are by Tom Harte and others (SingleStepTests), Klaus
 Dormann, and Bruce Clark. The SID chip is the `sidera` crate (MIT).
 
