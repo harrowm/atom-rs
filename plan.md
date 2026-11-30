@@ -1,5 +1,11 @@
 # Acorn Atom Emulator in Rust: Plan
 
+> **Status (2026-11-30): the original plan below is history.** The emulator is built and
+> released (v0.1.7). The 6502 was later moved out into the `m6502` crate
+> (https://github.com/harrowm/m6502, on crates.io), so references below to a single crate,
+> `cpu/` in this repo, `scripts/fetch_tests.sh` and the CPU test data describe the early design.
+> See README.md and CLAUDE.md for how things are now.
+
 A learning project. Readability beats cleverness everywhere. Every module gets a doc comment explaining the hardware it models.
 
 ## 1. Requirements (as understood)
