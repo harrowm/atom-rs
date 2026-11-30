@@ -1,18 +1,18 @@
 # atom-rs: an Acorn Atom emulator in Rust
 
 [![CI](https://github.com/harrowm/atom-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/harrowm/atom-rs/actions/workflows/ci.yml)
-[![Licence: GPL v2](https://img.shields.io/badge/licence-GPL--2.0--only-blue.svg)](LICENSE)
-![Tests](badges/tests.svg)
-![Coverage](badges/coverage.svg)
+[![Licence: GPL v2](https://img.shields.io/badge/licence-GPL--2.0--only-blue.svg)](https://github.com/harrowm/atom-rs/blob/master/LICENSE)
+![Tests](https://raw.githubusercontent.com/harrowm/atom-rs/master/badges/tests.svg)
+![Coverage](https://raw.githubusercontent.com/harrowm/atom-rs/master/badges/coverage.svg)
 ![Rust 2024](https://img.shields.io/badge/rust-2024%20edition-orange.svg)
 
 <p align="center">
-  <img src="docs/chuckie-egg.png" alt="Chuckie Egg running in atom-rs" width="640"><br>
+  <img src="https://raw.githubusercontent.com/harrowm/atom-rs/master/docs/chuckie-egg.png" alt="Chuckie Egg running in atom-rs" width="640"><br>
   <em>Chuckie Egg, loaded from the Atom Software Archive through the emulated AtoMMC SD card.</em>
 </p>
 
 <p align="center">
-  <img src="docs/debugger.jpg" alt="The debugger windows" width="900"><br>
+  <img src="https://raw.githubusercontent.com/harrowm/atom-rs/master/docs/debugger.jpg" alt="The debugger windows" width="900"><br>
   <em>The debugger: memory, disassembly, CPU, breakpoints, chip registers, instruction history and the command box, each in its own window.</em>
 </p>
 
@@ -43,7 +43,7 @@ exercise in learning Rust, it quickly expanded into a full modern Atom emulator:
 * **Save states:** freeze and restore the whole machine, in a file or a quick
   slot (F6 / F7).
 
-See [`plan.md`](plan.md) for the roadmap and design notes.
+See [`plan.md`](https://github.com/harrowm/atom-rs/blob/master/plan.md) for the roadmap and design notes.
 
 ## Download
 
@@ -61,6 +61,12 @@ is nothing to install.
   later, Fedora 36 or later; `ldd --version` shows yours), ALSA (the sound
   library, `libasound2`) and a desktop with X11 or Wayland; `chmod +x atom-rs`
   if the archive did not keep the permission.
+
+**With cargo:** `cargo install atom-rs` builds the program from
+[crates.io](https://crates.io/crates/atom-rs), but the ROMs are not in the crate.
+Unpack a release archive for its `roms` folder and run `atom-rs` from beside it,
+or put `akernel.rom`, `abasic.rom` and `afloat.rom` (and `dosrom.rom` for disks)
+in a `roms` folder in the directory you run it from.
 
 **Running a download from a terminal.** The command lines in this README are
 written for building from source (`cargo run --release -- OPTIONS`). With a
@@ -696,7 +702,7 @@ Dormann, and Bruce Clark. The SID chip is the `sidera` crate (MIT).
 ## Licence
 
 Licensed under the **GNU General Public License, version 2 only** (see
-[`LICENSE`](LICENSE)). This follows from Atomulator, which states "licensed
+[`LICENSE`](https://github.com/harrowm/atom-rs/blob/master/LICENSE)). This follows from Atomulator, which states "licensed
 under the GPL" and ships the version 2 text with no "or later" grant. Some of
 this code was adapted from Atomulator (the WD1770 disk controller in
 `src/machine/fdc1770.rs`, the keyboard matrix table) and more was written

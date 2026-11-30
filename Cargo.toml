@@ -1,9 +1,16 @@
 [package]
 name = "atom-rs"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 description = "A cycle-accurate Acorn Atom emulator (learning project)"
 license = "GPL-2.0-only"
+repository = "https://github.com/harrowm/atom-rs"
+readme = "README.md"
+keywords = ["acorn", "atom", "emulator", "6502", "retro"]
+categories = ["emulators"]
+# The ROMs are Acorn's, so they ship in the GitHub release archives, not on
+# crates.io (where a published file cannot be deleted).
+exclude = [".github", "badges", "docs", "roms", "scripts", "coverage-floors.txt", "plan.md", "CLAUDE.md", "rustfmt.toml"]
 
 [dependencies]
 cpal = "0.18.2"
