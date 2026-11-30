@@ -101,10 +101,38 @@ pub struct AtomApp {
     texture: Option<TextureHandle>,
     /// The settings as last written to disk (see [`AtomApp::save_settings_if_changed`]).
     saved_settings: Settings,
+    /// What the command line changed for this run only (see [`OneOff`]).
+    one_off: OneOff,
+}
+
+/// Things the command line changed for this run that must not be written to the
+/// settings file: they are not the user's choice. Without this, a one-off
+/// `--fast-tape` would turn fast tape on for every later run, and a `--tape` run
+/// would forget the saved machine.
+#[derive(Default)]
+struct OneOff {
+    /// The machine this run uses in place of the saved one: (running, saved).
+    /// Only while the Atom is still that running machine; choosing another
+    /// machine makes it the user's choice.
+    machine: Option<(Machine, Machine)>,
+    /// The joystick was switched on by `--joystick` (it was off in the settings).
+    joystick: bool,
+    /// Fast tape was switched on by `--fast-tape` (it was off in the settings).
+    fast_tape: bool,
 }
 
 impl AtomApp {
     pub fn new(rom_dir: PathBuf, options: Options) -> Self {
+        Self::with_settings(rom_dir, options, Settings::load())
+    }
+
+    /// As [`AtomApp::new`], with the saved settings given (and the problem found
+    /// reading them, if any) instead of read from the settings file.
+    pub fn with_settings(
+        rom_dir: PathBuf,
+        options: Options,
+        (settings, settings_problem): (Settings, Option<String>),
+    ) -> Self {
         let mut app = AtomApp {
             atom: Atom::new(),
             rom_dir,
@@ -141,6 +169,7 @@ impl AtomApp {
             speed_sample_cycles: 0,
             texture: None,
             saved_settings: Settings::default(),
+            one_off: OneOff::default(),
         };
         app.load_roms();
         app.start_audio();
@@ -156,16 +185,41 @@ impl AtomApp {
         if let Some(message) = problem {
             app.notice = Some(message);
         }
-        let (settings, problem) = Settings::load();
-        if let Some(message) = problem {
+        if let Some(message) = settings_problem {
             app.notice = Some(message);
         }
         // What the command line asks for (a card folder, a saved state) decides
         // the machine, so only restore the saved one when it asks for nothing.
-        let restore_machine = options.sdcard.is_none() && options.state.is_none();
+        // A tape or disk also counts when the saved machine could not use it
+        // (see `logic::machine_cannot_use_files`): that run uses the standard
+        // Atom, and the saved machine is kept in the settings file.
+        let files_unusable = logic::machine_cannot_use_files(
+            settings.machine,
+            options.tape.is_some(),
+            options.disks.iter().any(Option::is_some),
+        ) && options.sdcard.is_none()
+            && options.state.is_none();
+        let restore_machine =
+            options.sdcard.is_none() && options.state.is_none() && !files_unusable;
         app.apply_settings(&settings, restore_machine);
+        if files_unusable {
+            app.one_off.machine = Some((app.atom.machine(), settings.machine));
+        }
+        // Taken before the options are applied, so what they choose for good
+        // (`--sdcard` makes the SD card machine the remembered one) is saved;
+        // what they change for this run only is held back by `settings()`.
         app.saved_settings = app.settings();
+        let joystick_was_on = app.joystick_keys;
+        let fast_tape_was_on = app.fast_tape;
         app.apply_start_options(&options);
+        app.one_off.joystick = app.joystick_keys && !joystick_was_on;
+        app.one_off.fast_tape = app.fast_tape && !fast_tape_was_on;
+        if files_unusable {
+            app.notice = Some(format!(
+                "A tape or disk was asked for, so this run is a standard disk Atom ({} stays your saved machine).",
+                settings.machine.label()
+            ));
+        }
         app
     }
 
@@ -174,8 +228,12 @@ impl AtomApp {
     /// The settings as they are now.
     fn settings(&self) -> Settings {
         let bus = &self.atom.bus;
+        let machine = match self.one_off.machine {
+            Some((running, saved)) if running == self.atom.machine() => saved,
+            _ => self.atom.machine(),
+        };
         Settings {
-            machine: self.atom.machine(),
+            machine,
             card_folder: bus
                 .atommc
                 .card_folder()
@@ -192,8 +250,8 @@ impl AtomApp {
             volume: self.volume,
             muted: self.muted,
             integer_scaling: self.integer_scaling,
-            fast_tape: self.fast_tape,
-            joystick_keys: self.joystick_keys,
+            fast_tape: self.fast_tape && !self.one_off.fast_tape,
+            joystick_keys: self.joystick_keys && !self.one_off.joystick,
         }
     }
 
@@ -231,6 +289,18 @@ impl AtomApp {
         self.joystick_keys = settings.joystick_keys;
     }
 
+    /// A one-off from the command line stops being one when the user changes the
+    /// thing themselves: another machine, or the box ticked off (and on again).
+    fn forget_finished_one_offs(&mut self) {
+        if let Some((running, _)) = self.one_off.machine
+            && self.atom.machine() != running
+        {
+            self.one_off.machine = None;
+        }
+        self.one_off.joystick &= self.joystick_keys;
+        self.one_off.fast_tape &= self.fast_tape;
+    }
+
     /// Write the settings out when they have changed. Not while a mouse
     /// button is down, so dragging the volume slider does not write a file on
     /// every frame; it is saved when the button is let go.
@@ -238,6 +308,7 @@ impl AtomApp {
         if ctx.input(|i| i.pointer.any_down()) {
             return;
         }
+        self.forget_finished_one_offs();
         let now = self.settings();
         if now != self.saved_settings {
             if let Err(message) = now.save() {
@@ -1917,5 +1988,170 @@ mod loading_tests {
             app.atom.bus.ppi.keyboard.read_port_b(row as u8) & (1 << column),
             0
         );
+    }
+}
+
+/// Saved settings against the command line (GitHub issue 1): options win for the
+/// run, but are not written to the settings file by themselves.
+#[cfg(test)]
+mod command_line_tests {
+    use super::*;
+    use crate::cli::Options;
+    use atom_rs::machine::tape::TapeImage;
+
+    /// An app started with these saved settings and options; `None` if the ROMs
+    /// are not available.
+    fn start(machine: Machine, options: Options) -> Option<AtomApp> {
+        let settings = Settings {
+            machine,
+            ..Settings::default()
+        };
+        let app = AtomApp::with_settings(PathBuf::from("roms"), options, (settings, None));
+        app.rom_error.is_none().then_some(app)
+    }
+
+    fn a_tape(label: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "atom-rs-cmdline-{label}-{}-{:?}.uef",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        std::fs::write(&path, TapeImage::default().to_uef()).unwrap();
+        path
+    }
+
+    #[test]
+    fn a_tape_on_the_command_line_beats_a_saved_sd_card_machine() {
+        let tape = a_tape("tape");
+        let options = Options {
+            tape: Some(tape.clone()),
+            ..Options::default()
+        };
+        let Some(app) = start(Machine::SdCard, options) else {
+            return;
+        };
+        let _ = std::fs::remove_file(tape);
+        assert_eq!(app.atom.machine(), Machine::FloppyAtom, "this run");
+        assert!(app.atom.bus.tape.has_tape());
+        assert!(app.autoplay_tape);
+        assert!(app.notice.as_deref().unwrap_or("").contains("SD card"));
+        // ... and the saved machine is not forgotten, nor the file rewritten.
+        assert_eq!(app.settings().machine, Machine::SdCard);
+        assert_eq!(app.settings(), app.saved_settings);
+    }
+
+    #[test]
+    fn a_disk_on_the_command_line_beats_a_saved_bbc_basic_machine() {
+        let options = Options {
+            disks: [Some(PathBuf::from("no-such-disk.ssd")), None],
+            ..Options::default()
+        };
+        let Some(app) = start(Machine::BbcBasic, options) else {
+            return;
+        };
+        assert_eq!(app.atom.machine(), Machine::FloppyAtom);
+        assert_eq!(app.settings().machine, Machine::BbcBasic);
+        assert_eq!(app.settings(), app.saved_settings);
+    }
+
+    #[test]
+    fn choosing_a_machine_yourself_ends_the_override() {
+        let tape = a_tape("choose");
+        let options = Options {
+            tape: Some(tape.clone()),
+            ..Options::default()
+        };
+        let Some(mut app) = start(Machine::SdCard, options) else {
+            return;
+        };
+        let _ = std::fs::remove_file(tape);
+        app.atom
+            .set_machine(Machine::GdosAtom, &app.rom_dir, None)
+            .unwrap();
+        app.forget_finished_one_offs();
+        assert_eq!(app.settings().machine, Machine::GdosAtom);
+        assert_ne!(app.settings(), app.saved_settings, "so it is saved");
+    }
+
+    #[test]
+    fn a_disk_machine_keeps_the_tape_it_is_given() {
+        let tape = a_tape("gdos");
+        let options = Options {
+            tape: Some(tape.clone()),
+            ..Options::default()
+        };
+        let Some(app) = start(Machine::GdosAtom, options) else {
+            return;
+        };
+        let _ = std::fs::remove_file(tape);
+        assert_eq!(app.atom.machine(), Machine::GdosAtom);
+        assert_eq!(app.settings(), app.saved_settings);
+    }
+
+    #[test]
+    fn flags_are_used_for_the_run_but_not_saved() {
+        let options = Options {
+            fast_tape: true,
+            joystick: true,
+            ..Options::default()
+        };
+        let Some(mut app) = start(Machine::FloppyAtom, options) else {
+            return;
+        };
+        assert!(app.fast_tape && app.joystick_keys, "used this run");
+        assert_eq!(app.settings(), app.saved_settings, "nothing to write");
+        // Changing something else must not carry the flags into the file.
+        app.volume = 0.9;
+        let now = app.settings();
+        assert_ne!(now, app.saved_settings);
+        assert!(!now.fast_tape && !now.joystick_keys);
+    }
+
+    #[test]
+    fn a_flag_ticked_by_the_user_afterwards_is_saved() {
+        let options = Options {
+            fast_tape: true,
+            ..Options::default()
+        };
+        let Some(mut app) = start(Machine::FloppyAtom, options) else {
+            return;
+        };
+        app.fast_tape = false; // unticked ...
+        app.forget_finished_one_offs();
+        app.fast_tape = true; // ... and ticked again: now the user's choice
+        assert!(app.settings().fast_tape);
+    }
+
+    #[test]
+    fn a_flag_already_saved_stays_saved() {
+        let settings = Settings {
+            fast_tape: true,
+            ..Settings::default()
+        };
+        let app =
+            AtomApp::with_settings(PathBuf::from("roms"), Options::default(), (settings, None));
+        if app.rom_error.is_some() {
+            return;
+        }
+        assert!(app.settings().fast_tape);
+    }
+
+    #[test]
+    fn an_sd_card_folder_on_the_command_line_is_remembered() {
+        let folder =
+            std::env::temp_dir().join(format!("atom-rs-cmdline-card-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let options = Options {
+            sdcard: Some(folder.clone()),
+            ..Options::default()
+        };
+        let Some(app) = start(Machine::FloppyAtom, options) else {
+            return;
+        };
+        let _ = std::fs::remove_dir_all(&folder);
+        let now = app.settings();
+        assert_eq!(now.machine, Machine::SdCard);
+        assert_eq!(now.card_folder.as_deref(), Some(folder.as_path()));
+        assert_ne!(now, app.saved_settings, "so it is written");
     }
 }

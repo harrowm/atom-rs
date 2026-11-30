@@ -6,6 +6,7 @@
 use eframe::egui::{Key, Modifiers};
 
 use super::keymap::{KeyMap, Target};
+use atom_rs::machine::atom::Machine;
 use atom_rs::machine::joystick::Joystick;
 use atom_rs::machine::keyboard::{Keyboard, find_key};
 
@@ -88,6 +89,14 @@ pub fn centred_samples(samples: &[f32], volume: f32) -> Vec<f32> {
     samples.iter().map(|s| (s - 0.5) * gain).collect()
 }
 
+/// Does the saved machine get in the way of a tape or disk given on the command
+/// line? On the SD card and BBC BASIC machines `*LOAD` and `LOAD` read the card,
+/// not the tape, and there are no floppy drives, so a tape or disk would be
+/// ignored. (The disk machines start in tape mode until `*DOS`.)
+pub fn machine_cannot_use_files(saved: Machine, tape: bool, disks: bool) -> bool {
+    (tape || disks) && matches!(saved, Machine::SdCard | Machine::BbcBasic)
+}
+
 /// What to type for `--run`. The disk system must be switched on before it can
 /// run anything from a floppy; an SD card needs no such thing.
 pub fn text_to_run(text: &str, floppy_in_use: bool, sd_card_in_use: bool) -> String {
@@ -154,6 +163,19 @@ pub fn press_host_keys(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_tape_or_disk_cannot_be_used_by_the_sd_card_or_bbc_machines() {
+        use super::machine_cannot_use_files as cannot;
+        for machine in [Machine::SdCard, Machine::BbcBasic] {
+            assert!(cannot(machine, true, false));
+            assert!(cannot(machine, false, true));
+            assert!(!cannot(machine, false, false), "nothing asked for");
+        }
+        for machine in [Machine::FloppyAtom, Machine::GdosAtom] {
+            assert!(!cannot(machine, true, true));
+        }
+    }
+
     use super::*;
 
     #[test]

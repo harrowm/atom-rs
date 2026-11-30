@@ -348,9 +348,14 @@ The machine you chose (and the SD card folder), RAM and video RAM, the colour
 board, snow, the SID card and model, volume and mute, scaling, fast tape and
 the keyboard joystick are remembered between runs in
 `~/.config/atom-rs/settings.json` (plain JSON; delete it to go back to the
-defaults). Options on the command line win: `--sdcard` or `--state` decide the
-machine, and `--joystick` and `--fast-tape` only switch things on. Loaded
-disks and tapes are not remembered.
+defaults). Options on the command line win for that run: `--sdcard` or `--state`
+decide the machine, and `--joystick` and `--fast-tape` only switch things on.
+`--sdcard` is remembered like choosing the machine from the menu, but the two
+switches are for that run only: they are not written to the settings file unless
+you tick them yourself. A `--tape` or `--disk` makes that run a standard disk
+Atom when the saved machine is the SD card or BBC BASIC one (there `*LOAD` reads
+the card, and there are no floppy drives), with a note saying so; the saved
+machine stays saved. Loaded disks and tapes are not remembered.
 
 Menus: **File** loads a ROM into a socket, chooses a ROM folder, or loads an
 `.atm` program into memory. **Tape** inserts, plays, rewinds, records and saves
