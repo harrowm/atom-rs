@@ -1897,9 +1897,9 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "m6502"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f678a1efde40afb051cdbe0b24ca2d7730d22bcb1838c891513c29adff91aed1"
+checksum = "c507a41a23a37f8984b781f20c5303016f745ea5a856c2a1711deaa29759a35a"
 dependencies = [
  "serde",
 ]
