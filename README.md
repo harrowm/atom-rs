@@ -625,7 +625,7 @@ cargo run --release --example bench
 
 Runs 200 million emulated cycles with the Atom sitting at the BASIC prompt and
 reports how many times faster than a real Atom (1 MHz) it ran. On an Apple
-M4 MacBook Air it manages about 110x. (The 6502 on its own is far faster, over
+M4 MacBook Air it manages about 120x. (The 6502 on its own is far faster, over
 1,000x; the rest is the video, sound, disk and tape code that runs on every
 cycle. The 6502's own benchmark is in the
 [m6502 repository](https://github.com/harrowm/m6502).)

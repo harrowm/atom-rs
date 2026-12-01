@@ -1155,10 +1155,13 @@ mod tests {
         cmd!(m, "trace on");
         cmd!(m, "s 2");
         m.1.execute(&mut m.0, Command::Nmi);
-        cmd!(m, "s 1");
+        // The 6502 samples its interrupt lines before the last cycle of each
+        // instruction, so an NMI raised now is taken after the next instruction
+        // (the JSR at 2905), not before it.
+        cmd!(m, "s 2");
         let history = cmd!(m, "history 1");
         assert!(
-            history.contains("interrupt taken (was about to run 2905)"),
+            history.contains("interrupt taken (was about to run 2910)"),
             "{history}"
         );
     }

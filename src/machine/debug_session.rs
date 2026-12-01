@@ -671,12 +671,16 @@ mod tests {
         atom.bus.debug.recording = true;
         session.execute(&mut atom, Command::StepN(2));
         session.execute(&mut atom, Command::Nmi);
+        // The 6502 samples its interrupt lines before the last cycle of each
+        // instruction: an NMI raised now is taken after the next instruction
+        // (the STX at $2903), so that runs first and the next step is the entry.
+        session.execute(&mut atom, Command::StepN(1));
         session.execute(&mut atom, Command::StepN(1)); // takes the NMI, runs no instruction
         let last = atom.bus.debug.recent_history(1).next().unwrap().clone();
         assert!(last.interrupt, "the NMI entry is marked");
         assert_eq!(
-            last.regs.pc, 0x2903,
-            "it interrupted the instruction at $2903"
+            last.regs.pc, 0x2906,
+            "it interrupted before the instruction at $2906"
         );
     }
 

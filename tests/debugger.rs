@@ -183,6 +183,11 @@ fn the_nmi_and_irq_buttons_reach_the_real_operating_system() {
     d.say(PROGRAM);
     d.say("set pc 290A"); // the JMP * loop: always the same instruction
     d.session.execute(&mut d.atom, Command::Nmi);
+    // The 6502 samples its interrupt lines before the last cycle of each
+    // instruction, so the NMI is taken after the next instruction: the first
+    // step runs the JMP, the second is the interrupt entry.
+    d.session.execute(&mut d.atom, Command::Step);
+    assert_eq!(d.atom.cpu.regs.pc, 0x290A, "the JMP ran first");
     d.session.execute(&mut d.atom, Command::Step);
     let nmi_vector = u16::from_le_bytes([d.atom.bus.peek(0xFFFA), d.atom.bus.peek(0xFFFB)]);
     assert_eq!(
@@ -199,6 +204,7 @@ fn the_nmi_and_irq_buttons_reach_the_real_operating_system() {
     d.say("set pc 290A");
     d.say("set i 0"); // allow interrupts
     d.session.execute(&mut d.atom, Command::ToggleIrq);
+    d.session.execute(&mut d.atom, Command::Step); // the JMP, then the IRQ is taken
     d.session.execute(&mut d.atom, Command::Step);
     let irq_vector = u16::from_le_bytes([d.atom.bus.peek(0xFFFE), d.atom.bus.peek(0xFFFF)]);
     assert_eq!(d.atom.cpu.regs.pc, irq_vector, "the CPU took the IRQ");

@@ -5,7 +5,7 @@ Cycle-accurate Acorn Atom emulator in Rust (eframe/egui, cpal). Licence GPL-2.0-
 
 ## The 6502 is a separate crate
 
-The CPU is **`m6502` on crates.io** (`m6502 = { version = "0.1", features = ["serde"] }`),
+The CPU is **`m6502` on crates.io** (`m6502 = { version = "0.2", features = ["serde"] }`),
 source at https://github.com/harrowm/m6502 (local copy: `~/m6502`). `src/lib.rs`
 re-exports it as `cpu`. Do not put CPU code back in this repo. To change the CPU:
 work in `~/m6502`, publish a new version there, then `cargo update -p m6502` here.
