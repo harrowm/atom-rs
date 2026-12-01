@@ -38,7 +38,7 @@ hardware it models. `coverage-floors.txt` holds per-module minimum coverage; flo
 - `.github/workflows/ci.yml`: lint, tests, coverage. CI commits `badges/*.svg` to master, so
   **`git pull --rebase` before pushing**.
 - Release: bump `version` in Cargo.toml, commit, `git tag vX.Y.Z`, `git push --tags`;
-  `release.yml` builds 6 targets and publishes the GitHub Release. Last release: v0.1.13 (also on crates.io; if the tag push starts no run, use `gh workflow run Release --ref vX.Y.Z`).
+  `release.yml` builds 6 targets and publishes the GitHub Release. Last release: v0.1.14 (also on crates.io; if the tag push starts no run, use `gh workflow run Release --ref vX.Y.Z`).
 
 ## Working agreements with the owner
 

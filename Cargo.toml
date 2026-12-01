@@ -1,6 +1,6 @@
 [package]
 name = "atom-rs"
-version = "0.1.13"
+version = "0.1.14"
 edition = "2024"
 description = "Cycle-accurate Acorn Atom emulator in Rust"
 license = "GPL-2.0-only"
@@ -14,7 +14,7 @@ exclude = [".github", "badges", "docs", "roms", "scripts", "coverage-floors.txt"
 
 [dependencies]
 cpal = "0.18.2"
-m6502 = { version = "0.2", features = ["serde"] }
+m6502 = { version = "0.4", features = ["serde"] }
 eframe = "0.37.0"
 flate2 = "1.1.11"
 png = "0.18.1"

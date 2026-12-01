@@ -389,7 +389,7 @@ dependencies = [
 
 [[package]]
 name = "atom-rs"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "cpal",
  "eframe",
@@ -1897,9 +1897,9 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "m6502"
-version = "0.2.1"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c507a41a23a37f8984b781f20c5303016f745ea5a856c2a1711deaa29759a35a"
+checksum = "4170c5c079ea3f31987c55dd032ac425829b2126c5ac64de4c01e657fb384216"
 dependencies = [
  "serde",
 ]
