@@ -183,8 +183,8 @@ mod tests {
         let defaults = Settings::default();
         assert_eq!(atom.bus.memory.ram_preset(), defaults.ram_preset);
         assert_eq!(atom.bus.memory.video_ram_kb(), defaults.video_ram_kb);
-        assert_eq!(atom.bus.memory.sid_fitted, defaults.sid_fitted);
-        assert_eq!(atom.bus.memory.sid_address, defaults.sid_address);
+        assert_eq!(atom.bus.memory.sid_fitted(), defaults.sid_fitted);
+        assert_eq!(atom.bus.memory.sid_address(), defaults.sid_address);
         assert_eq!(atom.bus.sid.model(), defaults.sid_model);
         assert_eq!(atom.bus.snow, defaults.snow);
         assert_eq!(atom.bus.framebuffer.show_border, defaults.show_border);

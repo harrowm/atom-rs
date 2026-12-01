@@ -72,7 +72,7 @@ impl Atom {
             external_irq: bus.external_irq,
             nmi_edge: bus.nmi_edge,
             fdc_nmi_was_asserted: bus.fdc_nmi_was_asserted,
-            ramrom_registers: bus.memory.board.as_ref().map(|board| board.registers()),
+            ramrom_registers: bus.memory.board().map(|board| board.registers()),
             ram_preset: bus.memory.ram_preset(),
             video_ram_kb: bus.memory.video_ram_kb(),
         };
@@ -111,10 +111,9 @@ impl Atom {
         bus.vdg = snapshot.vdg;
         bus.fdc = snapshot.fdc;
         bus.tape = snapshot.tape;
-        if let (Some(board), Some((bank, flags))) =
-            (&mut bus.memory.board, snapshot.ramrom_registers)
-        {
-            board.set_registers(bank, flags);
+        if let Some((bank, flags)) = snapshot.ramrom_registers {
+            bus.memory
+                .edit_board(|board| board.set_registers(bank, flags));
         }
         // The GDOS disk controller's state is not saved: it starts idle.
         bus.fdc1770.reset();

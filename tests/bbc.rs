@@ -61,7 +61,7 @@ fn bbc_basic_runs_a_program() {
 #[test]
 fn the_bbc_rom_images_are_copied_into_ram_at_6000_and_7000() {
     let Some(atom) = bbc_atom() else { return };
-    let board = atom.bus.memory.board.as_ref().unwrap();
+    let board = atom.bus.memory.board().unwrap();
     let (at_6000, at_7000) = board.bbc_ram_images();
     for (i, &byte) in at_6000.iter().enumerate().step_by(97) {
         assert_eq!(atom.bus.peek(0x6000 + i as u16), byte, "6000+{i:X}");

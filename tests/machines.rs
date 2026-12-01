@@ -55,7 +55,7 @@ fn assert_is(atom: &mut Atom, machine: Machine, context: &str) {
                 "{context}"
             );
             assert!(
-                !atom.gdos_active() && atom.bus.memory.board.is_none(),
+                !atom.gdos_active() && atom.bus.memory.board().is_none(),
                 "{context}"
             );
         }

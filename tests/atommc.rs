@@ -163,7 +163,7 @@ fn going_back_to_floppy_disks_restores_atom_dos() {
     for _ in 0..120 {
         atom.run_frame();
     }
-    assert!(atom.bus.memory.disk_interface_fitted);
+    assert!(atom.bus.memory.disk_interface_fitted());
     assert!(atom.bus.atommc.card_folder().is_none());
     let screen = atom.screen_text().join("\n");
     assert!(

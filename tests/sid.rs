@@ -66,7 +66,7 @@ fn without_a_sid_card_the_program_is_silent() {
     let Some(mut atom) = atom_running(PLAY_A440) else {
         return;
     };
-    atom.bus.memory.sid_fitted = false;
+    atom.bus.memory.set_sid_fitted(false);
     let samples = samples_after(&mut atom, 0.5);
     let loudest = samples.iter().fold(0.0_f32, |a, &s| a.max(s.abs()));
     assert!(loudest < 0.001, "no card, but heard {loudest}");

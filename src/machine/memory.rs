@@ -229,20 +229,54 @@ pub struct Memory {
     roms: [Option<Box<[u8; ROM_SIZE]>>; 5],
     preset: RamPreset,
     /// Is the disk interface fitted? (True once a disk ROM is loaded.)
-    pub disk_interface_fitted: bool,
+    disk_interface_fitted: bool,
     /// Is a SID sound card fitted? Atomulator has one by default, so it is here
     /// too; programs that do not use it never notice.
-    pub sid_fitted: bool,
+    sid_fitted: bool,
     /// Where the SID card answers (see [`SidAddress`]).
-    pub sid_address: SidAddress,
+    sid_address: SidAddress,
     /// The Ramoth RAM/ROM board, if fitted. It takes over the ROM sockets, the
     /// page at `0A00` and the top of the I/O page (see [`RamRomBoard`]).
-    pub board: Option<RamRomBoard>,
+    board: Option<RamRomBoard>,
     /// How much of the video RAM window (`8000-9FFF`) has RAM behind it, in
     /// K (1 to 8). Beyond it nothing answers.
     video_ram_kb: u8,
     /// The GDOS ROM, if the GDOS disk system is fitted (see [`GdosRom`]).
     gdos: Option<GdosRom>,
+
+    // ---- The speed-up tables (see `rebuild_tables`) -------------------------------
+    //
+    // The CPU asks "who answers at this address?" on every clock cycle, and the
+    // honest answer ([`Memory::region_exact`]) is a long chain of tests: is the
+    // SID card here, is the floppy controller here, is it RAM, is it video RAM,
+    // and so on. Profiling showed that chain, and the ROM lookup behind it,
+    // took about a third of the whole emulator's time. But the answer only
+    // changes when the machine is *reconfigured* (a RAM size chosen, a card
+    // fitted, the RAM/ROM board's registers written), which is rare next to the
+    // millions of accesses a second. So the answers are worked out once, when
+    // the configuration changes, and kept in these two tables:
+    //
+    /// One entry for each of the 256 pages of 256 bytes in the 64K address space:
+    /// `pages[a >> 8]` is the [`Region`] that answers every address in page `a`.
+    /// `None` marks the few pages split between two devices (the 32 SID
+    /// registers sit inside a page of video RAM or I/O; the WD1770's five
+    /// registers inside the page of the RAM/ROM board), which still have to be
+    /// worked out address by address.
+    ///
+    /// Everything that changes what the answers are goes through a method of
+    /// this struct that calls [`Memory::rebuild_tables`] afterwards; that is why
+    /// the fields above are private. A test compares the table with
+    /// `region_exact` for many configurations.
+    pages: [Option<Region>; 256],
+    /// The bytes the five ROM sockets currently show, so a ROM read is one
+    /// array lookup: `rom_view[slot][offset]`. It takes whatever the RAM/ROM
+    /// board, the GDOS bank or the fitted ROM says, worked out by
+    /// `read_rom_exact`, and is rebuilt together with `pages`. (The board's RAM
+    /// in the utility socket is not copied here: it is live RAM, so
+    /// `utility_is_ram` sends those reads to the RAM itself.)
+    rom_view: Box<[[u8; ROM_SIZE]; 5]>,
+    /// Does the RAM/ROM board show RAM (not a ROM bank) in the utility socket?
+    utility_is_ram: bool,
 }
 
 /// The GDOS/ADOS 2015 disk ROM: sixteen 4K banks, one of which shows in the
@@ -260,7 +294,7 @@ pub const GDOS_BANKS: u8 = 16;
 
 impl Memory {
     pub fn new(preset: RamPreset) -> Self {
-        Memory {
+        let mut memory = Memory {
             ram: Box::new(power_on_ram()),
             roms: Default::default(),
             preset,
@@ -270,12 +304,72 @@ impl Memory {
             board: None,
             video_ram_kb: MAX_VIDEO_RAM_KB,
             gdos: None,
-        }
+            pages: [None; 256],
+            rom_view: Box::new([[0; ROM_SIZE]; 5]),
+            utility_is_ram: false,
+        };
+        memory.rebuild_tables();
+        memory
     }
 
     /// Fit a different amount of RAM.
     pub fn set_ram_preset(&mut self, preset: RamPreset) {
         self.preset = preset;
+        self.rebuild_tables();
+    }
+
+    pub fn disk_interface_fitted(&self) -> bool {
+        self.disk_interface_fitted
+    }
+
+    pub fn set_disk_interface_fitted(&mut self, fitted: bool) {
+        self.disk_interface_fitted = fitted;
+        self.rebuild_tables();
+    }
+
+    pub fn sid_fitted(&self) -> bool {
+        self.sid_fitted
+    }
+
+    pub fn set_sid_fitted(&mut self, fitted: bool) {
+        self.sid_fitted = fitted;
+        self.rebuild_tables();
+    }
+
+    pub fn sid_address(&self) -> SidAddress {
+        self.sid_address
+    }
+
+    pub fn set_sid_address(&mut self, address: SidAddress) {
+        self.sid_address = address;
+        self.rebuild_tables();
+    }
+
+    /// The RAM/ROM board, if one is fitted.
+    pub fn board(&self) -> Option<&RamRomBoard> {
+        self.board.as_ref()
+    }
+
+    /// Fit the RAM/ROM board, or take it out.
+    pub fn set_board(&mut self, board: Option<RamRomBoard>) {
+        self.board = board;
+        self.rebuild_tables();
+    }
+
+    /// Change the fitted board (its registers or jumpers); does nothing, and
+    /// returns `None`, if there is none. The only way to change a board, so the
+    /// tables are never left describing the old one.
+    pub fn edit_board<R>(&mut self, change: impl FnOnce(&mut RamRomBoard) -> R) -> Option<R> {
+        let result = self.board.as_mut().map(change);
+        self.rebuild_tables();
+        result
+    }
+
+    /// The CPU wrote to the board's registers (`BFFD-BFFF`). In BBC mode the
+    /// board also copies two ROMs into RAM, so that is redone.
+    pub fn write_board_register(&mut self, addr: u16, value: u8) {
+        self.edit_board(|board| board.write_register(addr, value));
+        self.load_bbc_ram();
     }
 
     pub fn ram_preset(&self) -> RamPreset {
@@ -287,6 +381,7 @@ impl Memory {
     /// the biggest graphics mode 6K.
     pub fn set_video_ram_kb(&mut self, kb: u8) {
         self.video_ram_kb = kb.clamp(1, MAX_VIDEO_RAM_KB);
+        self.rebuild_tables();
     }
 
     pub fn video_ram_kb(&self) -> u8 {
@@ -303,6 +398,7 @@ impl Memory {
             .try_into()
             .map_err(|_| format!("{slot:?} ROM must be {ROM_SIZE} bytes, got {}", data.len()))?;
         self.roms[slot.index()] = Some(Box::new(contents));
+        self.rebuild_tables();
         Ok(())
     }
 
@@ -318,8 +414,20 @@ impl Memory {
         }
     }
 
-    /// Decode an address into the device that answers it.
+    /// Decode an address into the device that answers it: one look in the
+    /// table of pages (see `pages`), or the full decoding for the few pages
+    /// that are split between devices.
+    #[inline]
     pub fn region(&self, addr: u16) -> Region {
+        match self.pages[usize::from(addr >> 8)] {
+            Some(region) => region,
+            None => self.region_exact(addr),
+        }
+    }
+
+    /// The full decoding, which the table is built from: the one place that
+    /// says what is where. (Slow, because it tests every possibility in turn.)
+    pub(crate) fn region_exact(&self, addr: u16) -> Region {
         match addr {
             // The SID card is decoded ahead of everything else it might overlap:
             // at 9FC0 it shadows the top of the video RAM space.
@@ -350,11 +458,13 @@ impl Memory {
             .try_into()
             .map_err(|_| format!("the GDOS ROM must be {GDOS_IMAGE_SIZE} bytes"))?;
         self.gdos = Some(GdosRom { image, bank: 0 });
+        self.rebuild_tables();
         Ok(())
     }
 
     pub fn remove_gdos(&mut self) {
         self.gdos = None;
+        self.rebuild_tables();
     }
 
     pub fn gdos_fitted(&self) -> bool {
@@ -366,6 +476,7 @@ impl Memory {
         if let Some(gdos) = &mut self.gdos {
             gdos.bank = bank % GDOS_BANKS;
         }
+        self.rebuild_tables();
     }
 
     pub fn gdos_bank(&self) -> u8 {
@@ -398,7 +509,17 @@ impl Memory {
     /// With the RAM/ROM board fitted it supplies most of the sockets: see
     /// [`RamRomBoard::read_rom`]. A socket it leaves alone reads what is
     /// fitted in it.
+    #[inline]
     pub fn read_rom(&self, slot: RomSlot, addr: u16) -> u8 {
+        if self.utility_is_ram && slot == RomSlot::Utility {
+            return self.ram[utility_ram_address(addr)];
+        }
+        self.rom_view[slot.index()][usize::from(addr) & (ROM_SIZE - 1)]
+    }
+
+    /// What a ROM socket shows, worked out from the board, GDOS and the fitted
+    /// ROM. The table `rom_view` is built from this.
+    fn read_rom_exact(&self, slot: RomSlot, addr: u16) -> u8 {
         if let Some(board) = &self.board {
             if slot == RomSlot::Utility && board.utility_block_is_ram() {
                 return self.ram[utility_ram_address(addr)];
@@ -417,6 +538,49 @@ impl Memory {
         match &self.roms[slot.index()] {
             Some(rom) => rom[addr as usize & (ROM_SIZE - 1)],
             None => open_bus(addr),
+        }
+    }
+
+    /// Work out the tables `pages` and `rom_view` again from the full decoding.
+    /// Called after anything that changes what is where, which is every setter
+    /// in this struct: RAM size, video RAM size, the SID card and its address,
+    /// the disk interface, a ROM loaded, GDOS and its bank, and the RAM/ROM
+    /// board and its registers. It costs a few thousand operations, and
+    /// those changes are rare next to the accesses it speeds up.
+    fn rebuild_tables(&mut self) {
+        for page in 0..=255u16 {
+            let first = page << 8;
+            // A page is "split" if two devices share it: the SID card's 32
+            // registers (inside a page that is otherwise something else), or
+            // the WD1770's five registers inside the board's page `BC00`.
+            let sid_splits = self.sid_fitted && self.sid_address.first() >> 8 == page;
+            let gdos_splits = self.gdos.is_some() && page == 0xBC;
+            self.pages[usize::from(page)] = if sid_splits || gdos_splits {
+                None
+            } else {
+                Some(self.region_exact(first))
+            };
+        }
+        self.utility_is_ram = self
+            .board
+            .as_ref()
+            .is_some_and(|board| board.utility_block_is_ram());
+        // Where each socket sits in the address space: only used here, to
+        // ask the full decoding what is visible in it.
+        let socket_start = |slot: RomSlot| -> u16 {
+            match slot {
+                RomSlot::Utility => 0xA000,
+                RomSlot::Basic => 0xC000,
+                RomSlot::FloatingPoint => 0xD000,
+                RomSlot::Disk => 0xE000,
+                RomSlot::Kernel => 0xF000,
+            }
+        };
+        for slot in RomSlot::ALL {
+            for offset in 0..ROM_SIZE {
+                let addr = socket_start(slot) + offset as u16;
+                self.rom_view[slot.index()][offset] = self.read_rom_exact(slot, addr);
+            }
         }
     }
 }
@@ -521,7 +685,7 @@ mod tests {
         // Every other configuration leaves the page to the controller.
         for preset in RamPreset::ALL {
             let mut memory = Memory::new(preset);
-            memory.disk_interface_fitted = true;
+            memory.set_disk_interface_fitted(true);
             let expected = if preset == RamPreset::With23KExpansion {
                 Region::Ram
             } else {
@@ -561,7 +725,7 @@ mod tests {
     fn expanded_layout_has_ram_in_the_low_pages_around_the_disk_controller() {
         // Software such as Chuckie Egg keeps its variables here.
         let mut memory = Memory::new(RamPreset::With22KExpansion);
-        memory.disk_interface_fitted = true;
+        memory.set_disk_interface_fitted(true);
         for addr in [0x0400, 0x07FF, 0x09FF, 0x0B00, 0x1FFF, 0x2000, 0x7FFF] {
             assert_eq!(memory.region(addr), Region::Ram, "{addr:04X}");
         }
@@ -576,7 +740,7 @@ mod tests {
     fn disk_controller_appears_only_when_fitted() {
         let mut memory = Memory::new(RamPreset::With16KExpansion);
         assert_eq!(memory.region(0x0A04), Region::Unmapped);
-        memory.disk_interface_fitted = true;
+        memory.set_disk_interface_fitted(true);
         assert_eq!(memory.region(0x0A04), Region::Fdc);
     }
 
@@ -606,7 +770,7 @@ mod tests {
     #[test]
     fn at_9fc0_the_sid_shadows_the_top_of_the_video_ram_and_leaves_bdc0_empty() {
         let mut memory = Memory::new(RamPreset::With22KExpansion);
-        memory.sid_address = SidAddress::NineFc0;
+        memory.set_sid_address(SidAddress::NineFc0);
         assert_eq!(memory.region(0x9FC0), Region::Sid);
         assert_eq!(memory.region(0x9FDF), Region::Sid);
         assert_eq!(memory.region(0x9FBF), Region::VideoRam, "just below it");
@@ -621,9 +785,9 @@ mod tests {
     #[test]
     fn a_card_that_is_not_fitted_answers_at_neither_address() {
         let mut memory = Memory::new(RamPreset::With22KExpansion);
-        memory.sid_fitted = false;
+        memory.set_sid_fitted(false);
         for address in SidAddress::ALL {
-            memory.sid_address = address;
+            memory.set_sid_address(address);
             assert_ne!(memory.region(address.first()), Region::Sid);
         }
     }
@@ -649,12 +813,218 @@ mod tests {
     fn the_sid_decoding_does_not_disturb_the_other_devices_around_it() {
         for address in SidAddress::ALL {
             let mut memory = Memory::new(RamPreset::With22KExpansion);
-            memory.sid_address = address;
+            memory.set_sid_address(address);
             assert_eq!(memory.region(0xB000), Region::Ppi);
             assert_eq!(memory.region(0xB800), Region::Via);
             assert_eq!(memory.region(0xC000), Region::Rom(RomSlot::Basic));
             assert_eq!(memory.region(0x8000), Region::VideoRam);
             assert_eq!(memory.region(0x2900), Region::Ram);
         }
+    }
+
+    // ---- The tables must agree with the full decoding ----------------------------
+    //
+    // `region` and `read_rom` answer from tables built when the configuration
+    // changes; `region_exact` and `read_rom_exact` are the original, slow
+    // decoding. These tests put the machine in a great many configurations and
+    // check that the fast answer is the slow one, so that a setter that forgets
+    // to rebuild the tables, or a page wrongly treated as one device, is caught.
+
+    /// ROMs, a board image and a GDOS image whose every 4K block differs, so
+    /// that reading the wrong one shows.
+    fn memory_with_distinct_roms(preset: RamPreset) -> Memory {
+        let mut memory = Memory::new(preset);
+        for slot in RomSlot::ALL {
+            let rom: Vec<u8> = (0..ROM_SIZE)
+                .map(|i| {
+                    (i as u8)
+                        .wrapping_mul(7)
+                        .wrapping_add(slot.index() as u8 + 1)
+                })
+                .collect();
+            memory.load_rom(slot, &rom).unwrap();
+        }
+        memory
+    }
+
+    fn board_image() -> Vec<u8> {
+        (0..super::super::ramrom::IMAGE_SIZE)
+            .map(|i| ((i / ROM_SIZE) as u8) ^ (i as u8))
+            .collect()
+    }
+
+    fn gdos_image() -> Vec<u8> {
+        (0..GDOS_IMAGE_SIZE)
+            .map(|i| ((i / ROM_SIZE) as u8).wrapping_add(i as u8 >> 1))
+            .collect()
+    }
+
+    /// The addresses worth checking in each page: the ends, and where the SID
+    /// card, the WD1770 and the board's registers sit.
+    const PROBES: [u16; 8] = [0x00, 0x01, 0x10, 0x14, 0x1F, 0xC0, 0xDF, 0xFF];
+
+    fn assert_tables_match(memory: &Memory, what: &str) {
+        for page in 0..=255u16 {
+            for low in PROBES {
+                let addr = page << 8 | low;
+                assert_eq!(
+                    memory.region(addr),
+                    memory.region_exact(addr),
+                    "region at {addr:04X}: {what}"
+                );
+            }
+        }
+        for slot in RomSlot::ALL {
+            let start: u16 = match slot {
+                RomSlot::Utility => 0xA000,
+                RomSlot::Basic => 0xC000,
+                RomSlot::FloatingPoint => 0xD000,
+                RomSlot::Disk => 0xE000,
+                RomSlot::Kernel => 0xF000,
+            };
+            for offset in [0, 1, 0x7FF, 0x800, 0xFFE, 0xFFF] {
+                let addr = start + offset;
+                // The live RAM the board can show in the utility socket is
+                // read directly, not from the table.
+                let exact = if memory.utility_is_ram && slot == RomSlot::Utility {
+                    memory.ram[utility_ram_address(addr)]
+                } else {
+                    memory.read_rom_exact(slot, addr)
+                };
+                assert_eq!(
+                    memory.read_rom(slot, addr),
+                    exact,
+                    "{slot:?} ROM at {addr:04X}: {what}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_tables_match_the_full_decoding_for_every_address() {
+        // Exhaustively, for the machines people use.
+        let image = board_image();
+        for with_board in [false, true] {
+            for with_gdos in [false, true] {
+                let mut memory = memory_with_distinct_roms(RamPreset::With22KExpansion);
+                memory.set_disk_interface_fitted(true);
+                if with_board {
+                    memory.set_board(Some(RamRomBoard::new(&image, 0x04).unwrap()));
+                } else if with_gdos {
+                    memory.install_gdos(&gdos_image()).unwrap();
+                }
+                for addr in 0..=0xFFFFu16 {
+                    assert_eq!(memory.region(addr), memory.region_exact(addr), "{addr:04X}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_tables_match_the_full_decoding_in_every_configuration() {
+        let image = board_image();
+        let gdos = gdos_image();
+        for preset in RamPreset::ALL {
+            for disk_fitted in [false, true] {
+                for sid in [None, Some(SidAddress::Bdc0), Some(SidAddress::NineFc0)] {
+                    for video_kb in [1, 8] {
+                        // No board: with and without GDOS (and one of its banks).
+                        for gdos_bank in [None, Some(0), Some(9)] {
+                            let mut memory = memory_with_distinct_roms(preset);
+                            memory.set_disk_interface_fitted(disk_fitted);
+                            memory.set_video_ram_kb(video_kb);
+                            memory.set_sid_fitted(sid.is_some());
+                            memory.set_sid_address(sid.unwrap_or_default());
+                            if let Some(bank) = gdos_bank {
+                                memory.install_gdos(&gdos).unwrap();
+                                memory.set_gdos_bank(bank);
+                            }
+                            assert_tables_match(
+                                &memory,
+                                &format!(
+                                    "{preset:?} disk {disk_fitted} sid {sid:?} {video_kb}K gdos {gdos_bank:?}"
+                                ),
+                            );
+                        }
+                        // With the board: every flag setting, two jumper settings
+                        // and two banks.
+                        for jumpers in [0x00, 0x0F] {
+                            for flags in 0..16u8 {
+                                for bank in [0, 5] {
+                                    let mut memory = memory_with_distinct_roms(preset);
+                                    memory.set_disk_interface_fitted(disk_fitted);
+                                    memory.set_video_ram_kb(video_kb);
+                                    memory.set_sid_fitted(sid.is_some());
+                                    memory.set_sid_address(sid.unwrap_or_default());
+                                    memory.set_board(Some(
+                                        RamRomBoard::new(&image, jumpers).unwrap(),
+                                    ));
+                                    memory.edit_board(|board| board.set_registers(bank, flags));
+                                    assert_tables_match(
+                                        &memory,
+                                        &format!(
+                                            "{preset:?} disk {disk_fitted} sid {sid:?} {video_kb}K board jumpers {jumpers:X} flags {flags:X} bank {bank}"
+                                        ),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn changing_the_board_or_gdos_changes_what_a_rom_read_returns() {
+        // The tables are rebuilt by every way of changing the machine.
+        let image = board_image();
+        let mut memory = memory_with_distinct_roms(RamPreset::With22KExpansion);
+        let plain_basic = memory.read_rom(RomSlot::Basic, 0xC123);
+        memory.set_board(Some(RamRomBoard::new(&image, 0x04).unwrap()));
+        let board_basic = memory.read_rom(RomSlot::Basic, 0xC123);
+        assert_ne!(plain_basic, board_basic, "the board supplies BASIC now");
+        assert_eq!(board_basic, memory.read_rom_exact(RomSlot::Basic, 0xC123));
+
+        // A bank written through the register is seen at once.
+        let bank_0 = memory.read_rom(RomSlot::Utility, 0xA010);
+        memory.write_board_register(0xBFFF, 0x07);
+        let bank_7 = memory.read_rom(RomSlot::Utility, 0xA010);
+        assert_ne!(bank_0, bank_7);
+        assert_eq!(bank_7, memory.read_rom_exact(RomSlot::Utility, 0xA010));
+
+        // Taking the board out brings the fitted ROM back.
+        memory.set_board(None);
+        assert_eq!(memory.read_rom(RomSlot::Basic, 0xC123), plain_basic);
+
+        // GDOS shows its bank in the disk ROM socket.
+        memory.install_gdos(&gdos_image()).unwrap();
+        memory.set_gdos_bank(3);
+        assert_eq!(
+            memory.read_rom(RomSlot::Disk, 0xE005),
+            gdos_image()[3 * ROM_SIZE + 5]
+        );
+        memory.set_gdos_bank(4);
+        assert_eq!(
+            memory.read_rom(RomSlot::Disk, 0xE005),
+            gdos_image()[4 * ROM_SIZE + 5]
+        );
+    }
+
+    #[test]
+    fn the_sid_card_and_gdos_registers_are_found_inside_their_pages() {
+        // These two split a page, so the table cannot decide them alone.
+        let mut memory = memory_with_distinct_roms(RamPreset::With22KExpansion);
+        memory.set_sid_address(SidAddress::NineFc0);
+        assert_eq!(memory.region(0x9FC0), Region::Sid);
+        assert_eq!(memory.region(0x9FBF), Region::VideoRam);
+        memory.set_sid_address(SidAddress::Bdc0);
+        assert_eq!(memory.region(0x9FC0), Region::VideoRam, "it has moved");
+        assert_eq!(memory.region(0xBDC0), Region::Sid);
+        assert_eq!(memory.region(0xBDBF), Region::Unmapped);
+        memory.install_gdos(&gdos_image()).unwrap();
+        assert_eq!(memory.region(0xBC10), Region::Gdos1770);
+        assert_eq!(memory.region(0xBC14), Region::Gdos1770);
+        assert_eq!(memory.region(0xBC15), Region::Unmapped);
     }
 }

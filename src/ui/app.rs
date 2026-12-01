@@ -244,8 +244,8 @@ impl AtomApp {
             colour_board: self.colour_board,
             show_border: bus.framebuffer.show_border,
             snow: bus.snow,
-            sid_fitted: bus.memory.sid_fitted,
-            sid_address: bus.memory.sid_address,
+            sid_fitted: bus.memory.sid_fitted(),
+            sid_address: bus.memory.sid_address(),
             sid_model: bus.sid.model(),
             volume: self.volume,
             muted: self.muted,
@@ -277,8 +277,8 @@ impl AtomApp {
         bus.memory.set_video_ram_kb(settings.video_ram_kb);
         bus.snow = settings.snow;
         bus.framebuffer.show_border = settings.show_border;
-        bus.memory.sid_fitted = settings.sid_fitted;
-        bus.memory.sid_address = settings.sid_address;
+        bus.memory.set_sid_fitted(settings.sid_fitted);
+        bus.memory.set_sid_address(settings.sid_address);
         bus.sid.set_model(settings.sid_model);
         self.colour_board = settings.colour_board;
         bus.framebuffer.monochrome = !settings.colour_board;
@@ -811,7 +811,7 @@ impl AtomApp {
             Ok(disk) => {
                 self.atom.bus.fdc.drives[drive] = Some(disk);
                 self.disk_paths[drive] = Some(path.to_path_buf());
-                if self.atom.bus.memory.disk_interface_fitted {
+                if self.atom.bus.memory.disk_interface_fitted() {
                     format!(
                         "Disk {drive}: {}. Type *DOS to use the disk system.",
                         path.display()
@@ -1055,7 +1055,7 @@ impl AtomApp {
                 // disk system to drive them: Atom DOS (dosrom.rom) or GDOS.
                 let machine = self.atom.machine();
                 let drives_work = match machine {
-                    Machine::FloppyAtom => self.atom.bus.memory.disk_interface_fitted,
+                    Machine::FloppyAtom => self.atom.bus.memory.disk_interface_fitted(),
                     Machine::GdosAtom => true,
                     Machine::SdCard | Machine::BbcBasic => false,
                 };
@@ -1232,15 +1232,18 @@ impl AtomApp {
                     .on_hover_text(
                         "Flicker from the CPU and the 6847 sharing video RAM. An approximation.",
                     );
-                ui.checkbox(&mut self.atom.bus.memory.sid_fitted, "SID sound card");
-                ui.add_enabled_ui(self.atom.bus.memory.sid_fitted, |ui| {
+                let mut sid_fitted = self.atom.bus.memory.sid_fitted();
+                if ui.checkbox(&mut sid_fitted, "SID sound card").changed() {
+                    self.atom.bus.memory.set_sid_fitted(sid_fitted);
+                }
+                ui.add_enabled_ui(sid_fitted, |ui| {
                     ui.menu_button("SID address", |ui| {
                         ui.label("Software is written for one or the other.");
                         for address in SidAddress::ALL {
-                            let current = self.atom.bus.memory.sid_address;
+                            let current = self.atom.bus.memory.sid_address();
                             let choice = egui::RadioButton::new(current == address, address.label());
                             if ui.add(choice).clicked() && current != address {
-                                self.atom.bus.memory.sid_address = address;
+                                self.atom.bus.memory.set_sid_address(address);
                                 ui.close();
                             }
                         }

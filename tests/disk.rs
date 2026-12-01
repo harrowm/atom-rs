@@ -49,7 +49,7 @@ fn disk_with_one_file() -> DiskImage {
 /// ROM) are missing.
 fn atom_with_disk(disk: DiskImage) -> Option<Atom> {
     let mut atom = booted_atom(120)?;
-    if !atom.bus.memory.disk_interface_fitted {
+    if !atom.bus.memory.disk_interface_fitted() {
         common::skipped("no dosrom.rom");
         return None;
     }
@@ -128,7 +128,7 @@ fn disk_loads_hands_free_with_typist() {
     let Some(mut atom) = booted_atom(0) else {
         return;
     };
-    if !atom.bus.memory.disk_interface_fitted {
+    if !atom.bus.memory.disk_interface_fitted() {
         return;
     }
     atom.bus.fdc.drives[0] = Some(disk_with_one_file());
@@ -174,7 +174,7 @@ fn typist_waits_for_a_disk_command_to_finish() {
     let Some(mut atom) = booted_atom(0) else {
         return;
     };
-    if !atom.bus.memory.disk_interface_fitted {
+    if !atom.bus.memory.disk_interface_fitted() {
         return;
     }
     atom.bus.fdc.drives[0] = Some(disk_with_one_file());

@@ -26,7 +26,7 @@ fn chuckie_egg_menu_and_game_start() {
     let Some(mut atom) = booted_atom(0) else {
         return;
     };
-    if !atom.bus.memory.disk_interface_fitted {
+    if !atom.bus.memory.disk_interface_fitted() {
         common::skipped("no dosrom.rom");
         return;
     }
@@ -131,7 +131,7 @@ fn repton_in_game() -> Option<Vec<u8>> {
         return None;
     }
     let mut atom = booted_atom(0)?;
-    if !atom.bus.memory.disk_interface_fitted {
+    if !atom.bus.memory.disk_interface_fitted() {
         return None;
     }
     atom.bus.fdc.drives[0] =
@@ -323,7 +323,7 @@ fn asteroids_has_asteroids() {
     let Some(mut atom) = booted_atom(0) else {
         return;
     };
-    if !atom.bus.memory.disk_interface_fitted {
+    if !atom.bus.memory.disk_interface_fitted() {
         return;
     }
     atom.bus.fdc.drives[0] =
@@ -395,7 +395,7 @@ fn first_tune_level(folder: &str, address: atom_rs::machine::memory::SidAddress)
     let mut atom = Atom::new();
     atom.use_sd_card(Path::new("roms"), ARCHIVE.into())
         .expect("AtoMMC ROMs load");
-    atom.bus.memory.sid_address = address;
+    atom.bus.memory.set_sid_address(address);
     atom.bus.set_audio_sample_rate(44_100);
     atom.bus.sound.enabled = true;
     for _ in 0..120 {

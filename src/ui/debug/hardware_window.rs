@@ -59,7 +59,7 @@ pub fn show(ui: &mut egui::Ui, atom: &mut Atom) {
 
     ui.separator();
     ui.heading("8271 disk controller (0A00)");
-    if !bus.memory.disk_interface_fitted {
+    if !bus.memory.disk_interface_fitted() {
         ui.label("Not fitted (no disk ROM loaded)");
         return;
     }

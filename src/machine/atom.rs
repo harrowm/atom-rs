@@ -165,7 +165,7 @@ impl AtomBus {
             self.ppi.tape_input = self.tape.step();
             self.tape.record(self.ppi.tape_output());
         }
-        if self.sound.tick(self.ppi.speaker()) && self.memory.sid_fitted {
+        if self.sound.tick(self.ppi.speaker()) && self.memory.sid_fitted() {
             let sid_level = self.sid.next_sample();
             self.sound.add_to_last_sample(sid_level);
         }
@@ -277,8 +277,7 @@ impl AtomBus {
 
     fn read_board_register(&self, addr: u16) -> u8 {
         self.memory
-            .board
-            .as_ref()
+            .board()
             .map_or_else(|| open_bus(addr), |board| board.read_register(addr))
     }
 
@@ -342,12 +341,7 @@ impl Bus for AtomBus {
             Region::AtoMmc => self.atommc.write(addr, value),
             Region::Sid => self.sid.write(addr, value),
             Region::Gdos1770 => self.fdc1770.write(addr, value, &mut self.fdc.drives),
-            Region::RamRom => {
-                if let Some(board) = &mut self.memory.board {
-                    board.write_register(addr, value);
-                }
-                self.memory.load_bbc_ram();
-            }
+            Region::RamRom => self.memory.write_board_register(addr, value),
             // Writes to ROM go nowhere, unless the RAM/ROM board has put RAM there.
             Region::Rom(slot) => self.memory.write_rom_area(slot, addr, value),
             Region::Unmapped => {}
@@ -394,7 +388,7 @@ impl Atom {
                 Ok(data) => {
                     self.bus.memory.load_rom(slot, &data)?;
                     if slot == RomSlot::Disk {
-                        self.bus.memory.disk_interface_fitted = true;
+                        self.bus.memory.set_disk_interface_fitted(true);
                     }
                 }
                 Err(e) if required => return Err(format!("{}: {e}", path.display())),
@@ -408,7 +402,7 @@ impl Atom {
     /// 8271 floppy controller) and no SD card. Resets the machine.
     pub fn use_floppy_disks(&mut self, rom_dir: &Path) -> Result<(), String> {
         self.load_roms(rom_dir)?;
-        self.bus.memory.board = None;
+        self.bus.memory.set_board(None);
         self.bus.memory.remove_gdos();
         self.bus.memory.set_ram_preset(RamPreset::With22KExpansion);
         self.bus.atommc.remove_card();
@@ -420,7 +414,7 @@ impl Atom {
     /// switched off to do it (what is in RAM is kept). Not possible with the
     /// RAM/ROM board, which provides RAM everywhere.
     pub fn set_ram_preset(&mut self, preset: RamPreset) -> Result<(), String> {
-        if self.bus.memory.board.is_some() {
+        if self.bus.memory.board().is_some() {
             return Err("the RAM/ROM board provides RAM everywhere in SD card mode".to_string());
         }
         self.bus.memory.set_ram_preset(preset);
@@ -436,7 +430,7 @@ impl Atom {
         let board =
             RamRomBoard::new(&image, jumpers).map_err(|e| format!("{}: {e}", path.display()))?;
         let memory = &mut self.bus.memory;
-        memory.board = Some(board);
+        memory.set_board(Some(board));
         memory.set_ram_preset(RamPreset::With23KExpansion);
         Ok(())
     }
@@ -447,7 +441,7 @@ impl Atom {
     /// `rom_dir`. Not available in SD card or BBC mode, which replace the
     /// disk ROM themselves. Restarts the Atom.
     pub fn use_gdos(&mut self, rom_dir: &Path) -> Result<(), String> {
-        if self.bus.memory.board.is_some() {
+        if self.bus.memory.board().is_some() {
             return Err("GDOS is for the floppy disk Atom, not SD card or BBC mode".to_string());
         }
         let path = rom_dir.join("gdos2015.rom");
@@ -464,7 +458,7 @@ impl Atom {
     pub fn machine(&self) -> Machine {
         if self.bbc_basic_active() {
             Machine::BbcBasic
-        } else if self.bus.memory.board.is_some() {
+        } else if self.bus.memory.board().is_some() {
             Machine::SdCard
         } else if self.gdos_active() {
             Machine::GdosAtom
@@ -509,11 +503,7 @@ impl Atom {
 
     /// Is this a BBC BASIC machine? (See [`Atom::set_bbc_basic`].)
     pub fn bbc_basic_active(&self) -> bool {
-        self.bus
-            .memory
-            .board
-            .as_ref()
-            .is_some_and(RamRomBoard::bbc_mode)
+        self.bus.memory.board().is_some_and(RamRomBoard::bbc_mode)
     }
 
     /// Switch the Atom to BBC BASIC (or back) and restart it: the RAM/ROM
@@ -523,13 +513,16 @@ impl Atom {
     /// off from there goes back to the ordinary floppy-disk Atom.
     pub fn set_bbc_basic(&mut self, on: bool, rom_dir: &Path) -> Result<(), String> {
         let sd_card_mode = self.bus.atommc.card_folder().is_some();
-        match (&mut self.bus.memory.board, on) {
-            (Some(board), _) if sd_card_mode => {
-                board.jumpers = if on {
-                    board.jumpers | ramrom::flag::BBCMODE
-                } else {
-                    board.jumpers & !ramrom::flag::BBCMODE
-                };
+        let has_board = self.bus.memory.board().is_some();
+        match (has_board, on) {
+            (true, _) if sd_card_mode => {
+                self.bus.memory.edit_board(|board| {
+                    board.jumpers = if on {
+                        board.jumpers | ramrom::flag::BBCMODE
+                    } else {
+                        board.jumpers & !ramrom::flag::BBCMODE
+                    };
+                });
                 self.reset();
                 Ok(())
             }
@@ -752,7 +745,9 @@ mod tests {
             .map(|i| (i / 0x1000) as u8)
             .collect();
         let mut atom = Atom::new();
-        atom.bus.memory.board = Some(RamRomBoard::new(&image, jumpers).unwrap());
+        atom.bus
+            .memory
+            .set_board(Some(RamRomBoard::new(&image, jumpers).unwrap()));
         atom.bus.memory.set_ram_preset(RamPreset::With23KExpansion);
         atom
     }
@@ -798,7 +793,7 @@ mod tests {
     fn the_board_flags_choose_the_rom_set_and_what_is_at_0a00() {
         // DISKROM jumper, as with an AtoMMC: its ROM set, and RAM at 0A00.
         let mut atom = atom_with_a_numbered_board(ramrom::flag::DISKROM);
-        atom.bus.memory.disk_interface_fitted = true;
+        atom.bus.memory.set_disk_interface_fitted(true);
         assert_eq!(atom.bus.read(0xE000), 0x12, "the AtoMMC ROM");
         assert_eq!(atom.bus.read(0xC000), 0x10);
         atom.bus.write(0x0A00, 0x42);
@@ -823,12 +818,7 @@ mod tests {
         atom.reset();
         assert_eq!(atom.bus.read(0xBFFE), 0xB1);
         assert!(
-            atom.bus
-                .memory
-                .board
-                .as_ref()
-                .unwrap()
-                .utility_block_is_ram(),
+            atom.bus.memory.board().unwrap().utility_block_is_ram(),
             "still showing the RAM"
         );
     }
@@ -1172,7 +1162,7 @@ mod tests {
         );
 
         let mut atom = Atom::new();
-        atom.bus.memory.sid_address = SidAddress::NineFc0;
+        atom.bus.memory.set_sid_address(SidAddress::NineFc0);
         assert!(voice_three_moves(&mut atom, 0x9FC0), "moved to 9FC0");
         assert!(
             !voice_three_moves(&mut atom, 0xBDC0),
@@ -1187,9 +1177,9 @@ mod tests {
         let mut atom = Atom::new();
         atom.bus.write(0x9FC5, 0x77); // video RAM while the card is at BDC0
         assert_eq!(atom.bus.peek(0x9FC5), 0x77);
-        atom.bus.memory.sid_address = SidAddress::NineFc0;
+        atom.bus.memory.set_sid_address(SidAddress::NineFc0);
         atom.bus.write(0x9FC5, 0x55); // now this is a SID register
-        atom.bus.memory.sid_address = SidAddress::Bdc0;
+        atom.bus.memory.set_sid_address(SidAddress::Bdc0);
         assert_eq!(
             atom.bus.peek(0x9FC5),
             0x77,
