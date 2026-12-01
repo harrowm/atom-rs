@@ -16,8 +16,7 @@
   <em>The debugger: memory, disassembly, CPU, breakpoints, chip registers, instruction history and the command box, each in its own window.</em>
 </p>
 
-A cycle-accurate emulator of the Acorn Atom (1980), originally written as an
-exercise in learning Rust, it quickly expanded into a full modern Atom emulator:
+A cycle-accurate emulator of the Acorn Atom (1980), with extensive automated testing and high code coverage:
 
 * **CPU:** a 6502 core with extensive automated testing: it passes all of Tom
   Harte's SingleStepTests, Klaus Dormann's functional and interrupt tests, and
@@ -27,7 +26,7 @@ exercise in learning Rust, it quickly expanded into a full modern Atom emulator:
   modelled on [Atomulator](https://github.com/hoglet67/Atomulator).
 * **Front end:** [egui/eframe](https://github.com/emilk/egui) window with a
   debugger made of separate windows.
-* **Sound and tape:** the speaker plays through cpal. Tapes
+* **Sound and tape:** the speaker plays through [cpal](https://github.com/RustAudio/cpal). Tapes
   load from `.uef` files (also gzipped) or `.csw` files (a recording of the
   actual signal), there is a tape catalogue window, and the Atom can record
   `*SAVE`s to a new `.uef`. `.atm` programs can be loaded straight into memory.
@@ -42,8 +41,6 @@ exercise in learning Rust, it quickly expanded into a full modern Atom emulator:
   Atom programs can be used as a card too.
 * **Save states:** freeze and restore the whole machine, in a file or a quick
   slot (F6 / F7).
-
-See [`plan.md`](https://github.com/harrowm/atom-rs/blob/master/plan.md) for the roadmap and design notes.
 
 ## Download
 
@@ -82,7 +79,7 @@ Double-clicking the program starts it with no options. Your settings and the
 archive are kept in `.config\atom-rs` and `.cache\atom-rs` in your home folder
 (`C:\Users\you` on Windows).
 
-## Requirements
+## Development Requirements
 
 * Rust (stable). On macOS with Homebrew:
 
@@ -101,7 +98,7 @@ archive are kept in `.config\atom-rs` and `.cache\atom-rs` in your home folder
 * Optional, for the full test suite: `git`, `curl`, and `cc65`
   (`brew install cc65`) to build the decimal-mode test.
 
-## Build and run
+* Build and run
 
 ```sh
 cargo run --release                   # build and start the emulator
@@ -137,20 +134,11 @@ cargo run --release -- --sdcard path/to/folder --run '*MENU\n'
 You get "ACORN ATOM software archive, maintained by Hoglet": press **A** to **G**
 for a category (Commercial, Modern Creations, Arcade Game Designer, Non
 Commercial, Books and Magazines, Utility ROMs, All Titles), then pick a title
-from the list ("ATOMMC BY TITLE, page 1/23") with the keys it shows. When I
-tried it, **Return** loaded the highlighted first title, 3D Asteroids, from the
-folder and ran it.
+from the list.
 
 This needs `roms/ramrom.rom` (the 128K ROM image Atomulator ships, which holds
 the AtoMMC ROM, the kernel and BASIC to match). It can also be chosen from the
-**Hardware > Machine > SD card (AtoMMC)** menu: the first time, the standard
-archive (the same one `--archive` keeps in `~/.cache/atom-rs/archive`) is
-downloaded in the background, with progress in the status bar, and the Atom
-restarts as an SD card machine when it arrives, so you can just type `*MENU`.
-*Choose another card folder...* in the same menu switches to a different
-folder, and the choice is remembered. Choosing **Floppy disk Atom** goes back
-to Atom DOS. In this mode the Atom reports `ACORN ATOM + ATOMMC2` and there
-are no floppy drives.
+**Hardware > Machine > SD card (AtoMMC)** menu.
 
 Any folder works as a card, not just the archive: put programs in it (in the
 `.atm` format, which is what `*SAVE` writes) and use `*CAT`, `*LOAD NAME`,
@@ -184,8 +172,7 @@ What you `*SAVE` is written into the image file itself. The mounted images are
 remembered in a small file, `BOOTDRV.CFG`, in the card's top folder, and come
 back the next time you type `SDDOS`. (That means the emulator writes that one
 file into whatever folder you use as the card.) A read-only image mounts but
-refuses writes. Chuckie Egg loads and runs from the SD card, from a floppy
-image, with GDOS, and from an image on the card through SDDOS.
+refuses writes.
 
 ### Extracting disk images from the archive
 
@@ -233,24 +220,6 @@ cargo run --release -- --disk testdata/games/jsw.ssd --run 'LOAD "JSWRUN"\nRUN\n
 | Asteroids (Acornsoft) | `asteroid` | `'*RUN ASTEROI\n'` | Left Shift and Ctrl turn the ship, Return fires, Rept thrusts (checked by holding each key and watching the picture change) |
 | Breakout | `breakout` | `'*RUN BREAKOU\n'` | **Shift** left, **Alt/Option** (REPT) right, **Ctrl** to serve and to start. |
 
-A few notes:
-
-* Every game in the table loads and reaches its first screens in the emulator
-  (checked by running it and looking at the picture, and for Chuckie Egg and
-  Repton by tests that press the keys). Only Chuckie Egg has been played
-  properly, so expect rough edges and please report them.
-* **BASIC or machine code?** A BASIC program is started by BASIC's own `LOAD`
-  and `RUN`; machine code (and BASIC programs that start themselves) use
-  `*RUN`. `make_game.sh` reads the program's header and prints which to use.
-* A disk catalogue allows names of 7 characters, so `GALAXIANS` becomes
-  `GALAXIA` and so on. That is why the table says `*RUN GALAXIA`.
-* The keys are the ones on the Atom, found by position: see *Changing the
-  keys* if a game wants a key that is awkward on your keyboard.
-* **Other games:** browse `testdata/asa_v13_01/files/ASA/` for more. A game that
-  is one file or a folder works with `./scripts/make_game.sh AF/PANIC panic`
-  (a path under `ASA/`, then a disk name). For a folder the loader is usually
-  called `RUNME` or `LOADER`. Some games may need hardware the emulator does not
-  have yet (a joystick, say).
 
 ### Starting a program from the command line
 
@@ -302,12 +271,6 @@ wherever you start the program.
 | F10 | save a screenshot (a PNG named by the date and time, in the current folder; **File > Save screenshot...** lets you choose where) |
 | F11 | full screen on and off (also **View > Full screen**; on a Mac the system may keep F11, so use the menu) |
 
-### Help and About
-
-The **Help** menu (or **F1**) opens a built-in guide: getting started, how to
-load tapes, disks and SD cards, what the four machines are, what each menu does,
-the keys, and what to try when something is not working. **About** shows the
-version, the licence, the credits and the note on the ROMs.
 
 ### Joystick
 
@@ -363,8 +326,6 @@ tapes. **Sound** has mute and volume. **Machine**
 has reset, pause and a speed slider from 0.1x to 100x (the status bar shows
 the speed actually achieved; click `1x` to go back to real speed). **View**
 toggles integer scaling. **Debug** opens the debugger windows.
-
-Try: `PRINT 2+2`, or `10 PRINT "HELLO"` then `RUN`.
 
 ### The machine: Hardware > Machine
 
@@ -645,11 +606,8 @@ cargo test --test software -- --nocapture                # Chuckie Egg and Repto
 
 The 6502 itself is the separate [`m6502`](https://github.com/harrowm/m6502)
 crate, which carries its own test suites (SingleStepTests, Klaus Dormann's tests,
-Bruce Clark's decimal test); see its README. This repository's tests cover the
-Atom: the ROMs booting, tape, disk, the memory map, the debugger and the games.
-Those that need the game disks (`./scripts/make_all_games.sh`) print `SKIPPED`
-and pass when they are missing, so a plain `cargo test` always works. Set
-`REQUIRE_TEST_DATA=1` to make them fail instead.
+Bruce Clark's decimal test); see its README.
+
 
 ### Continuous integration
 
@@ -708,28 +666,10 @@ Dormann, and Bruce Clark. The SID chip is the `sidera` crate (MIT).
 
 Licensed under the **GNU General Public License, version 2 only** (see
 [`LICENSE`](https://github.com/harrowm/atom-rs/blob/master/LICENSE)). This follows from Atomulator, which states "licensed
-under the GPL" and ships the version 2 text with no "or later" grant. Some of
-this code was adapted from Atomulator (the WD1770 disk controller in
-`src/machine/fdc1770.rs`, the keyboard matrix table) and more was written
-after reading its source (the AtoMMC and RAM/ROM board behaviour, the memory
-map), so the project stays GPL until those are redone from independent
-sources. The character font was a copy of Atomulator's table; it is now read
-from a photograph of the ROM itself (see below), which gives the same table.
-
-The exception is the 6502, the [`m6502`](https://crates.io/crates/m6502) crate
-([source](https://github.com/harrowm/m6502)), which shares nothing with
-Atomulator (none of the adapted code above is in it) and is meant to be reused
-by other emulators. It is licensed under either the MIT licence or the Apache
-License 2.0, at your option. atom-rs uses it under the MIT terms, which is
-compatible with the GPL.
+under the GPL" and ships the version 2 text with no "or later" grant.
 
 The software archive downloaded by `scripts/get_archive.sh` is not part of this
 repository and keeps its own licence.
-
-The character font in `src/machine/font.rs` was read from the die photograph of
-the 6847's character ROM in Wikipedia's article on the Motorola 6847 (by Robcfg,
-CC BY-SA 4.0; the photograph is not part of this repository). It used to be a
-copy of Atomulator's table; the two are identical, as they describe the same ROM.
 
 ### The ROMs
 
