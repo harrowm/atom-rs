@@ -1,8 +1,8 @@
 [package]
 name = "atom-rs"
-version = "0.1.10"
+version = "0.1.11"
 edition = "2024"
-description = "A cycle-accurate Acorn Atom emulator (learning project)"
+description = "Cycle-accurate Acorn Atom emulator in Rust"
 license = "GPL-2.0-only"
 repository = "https://github.com/harrowm/atom-rs"
 readme = "README.md"
