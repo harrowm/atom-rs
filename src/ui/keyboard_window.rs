@@ -183,9 +183,14 @@ impl KeyboardWindow {
         };
         let pressed: Option<Key> = ui.input(|i| {
             i.events.iter().find_map(|event| match event {
+                // The physical key, as the emulator's keyboard uses (see
+                // `logic::PhysicalKeys`), so Shift+1 binds the 1 key.
                 Event::Key {
-                    key, pressed: true, ..
-                } => Some(*key),
+                    key,
+                    physical_key,
+                    pressed: true,
+                    ..
+                } => Some(physical_key.unwrap_or(*key)),
                 _ => None,
             })
         });

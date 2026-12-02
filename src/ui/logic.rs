@@ -3,7 +3,9 @@
 //! type for `--run`, how the sound is scaled. `app.rs` calls these; the tests
 //! here check them without opening anything.
 
-use eframe::egui::{Key, Modifiers};
+use std::collections::HashSet;
+
+use eframe::egui::{Event, Key, Modifiers};
 
 use super::keymap::{KeyMap, Target};
 use atom_rs::machine::atom::Machine;
@@ -126,6 +128,48 @@ pub fn press_joystick_key(stick: &mut Joystick, key: Key) -> bool {
     true
 }
 
+/// The host keys held down, by physical position.
+///
+/// egui's own `keys_down` names a key by what it types, so with Shift held the
+/// `1` key is reported as `Exclamationmark` and a key map written for `1` never
+/// sees it. (egui has names for `! ? : + | { }` and a few more, but not for
+/// `@ # $ %` and the rest, which fall back to the physical key and so worked by
+/// accident.) The Atom's keyboard is a matrix of physical keys, so this follows
+/// each key's physical position from the key events, falling back to the
+/// logical key only where the host gives no physical one.
+#[derive(Default)]
+pub struct PhysicalKeys {
+    down: HashSet<Key>,
+}
+
+impl PhysicalKeys {
+    /// Take in this frame's events and return the keys now held down.
+    pub fn update(&mut self, events: &[Event]) -> &HashSet<Key> {
+        for event in events {
+            match event {
+                Event::Key {
+                    key,
+                    physical_key,
+                    pressed,
+                    ..
+                } => {
+                    let key = physical_key.unwrap_or(*key);
+                    if *pressed {
+                        self.down.insert(key);
+                    } else {
+                        self.down.remove(&key);
+                    }
+                }
+                // As egui does: the key-up of a key held while another window
+                // took focus never arrives.
+                Event::WindowFocused(false) => self.down.clear(),
+                _ => {}
+            }
+        }
+        &self.down
+    }
+}
+
 /// Set the Atom's keyboard from the host keys held down and return the
 /// joystick position the arrow keys make (if they are acting as one).
 pub fn press_host_keys(
@@ -177,6 +221,61 @@ mod tests {
     }
 
     use super::*;
+
+    fn key_event(key: Key, physical_key: Option<Key>, pressed: bool) -> Event {
+        Event::Key {
+            key,
+            physical_key,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    #[test]
+    fn shift_1_is_the_1_key_even_though_the_host_calls_it_exclamation_mark() {
+        let mut physical = PhysicalKeys::default();
+        let down = physical.update(&[key_event(Key::Exclamationmark, Some(Key::Num1), true)]);
+        assert_eq!(down, &HashSet::from([Key::Num1]));
+
+        let mut keyboard = Keyboard::default();
+        let shift = Modifiers {
+            shift: true,
+            ..Modifiers::NONE
+        };
+        press_host_keys(
+            &mut keyboard,
+            down.iter().copied(),
+            shift,
+            &KeyMap::default(),
+            false,
+        );
+        let (row, column) = find_key("1").unwrap();
+        assert_eq!(
+            keyboard.read_port_b(row as u8) & (1 << column),
+            0,
+            "the 1 key is down"
+        );
+        assert!(keyboard.shift);
+    }
+
+    #[test]
+    fn a_key_released_under_another_name_is_not_left_stuck() {
+        // Press 1 with Shift (typing !), let go of Shift first, then the 1
+        // (now typing 1): the release names a different logical key.
+        let mut physical = PhysicalKeys::default();
+        physical.update(&[key_event(Key::Exclamationmark, Some(Key::Num1), true)]);
+        let down = physical.update(&[key_event(Key::Num1, Some(Key::Num1), false)]);
+        assert!(down.is_empty());
+    }
+
+    #[test]
+    fn without_a_physical_key_the_logical_one_is_used_and_losing_focus_clears() {
+        let mut physical = PhysicalKeys::default();
+        let down = physical.update(&[key_event(Key::A, None, true)]);
+        assert_eq!(down, &HashSet::from([Key::A]));
+        assert!(physical.update(&[Event::WindowFocused(false)]).is_empty());
+    }
 
     #[test]
     fn real_time_turns_into_cycles_at_the_chosen_speed() {

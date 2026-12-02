@@ -64,6 +64,8 @@ pub struct AtomApp {
     loaded_exec: Option<u16>,
     /// Which host keys press which Atom keys, and the window that edits it.
     keymap: KeyMap,
+    /// Host keys held down, by physical position (see `logic::PhysicalKeys`).
+    physical_keys: logic::PhysicalKeys,
     /// Do the arrow keys and Space act as a joystick (Input menu)?
     joystick_keys: bool,
     fullscreen: bool,
@@ -150,6 +152,7 @@ impl AtomApp {
             disk_paths: [None, None],
             quick_state: None,
             keymap: KeyMap::default(),
+            physical_keys: logic::PhysicalKeys::default(),
             joystick_keys: false,
             fullscreen: false,
             audio_hold_until: None,
@@ -542,7 +545,7 @@ impl AtomApp {
     fn update_keyboard(&mut self, ctx: &egui::Context) {
         let (keys_down, modifiers, break_pressed, quick_save, quick_load) = ctx.input(|i| {
             (
-                i.keys_down.clone(),
+                self.physical_keys.update(&i.events).clone(),
                 i.modifiers,
                 i.key_pressed(Key::F12),
                 i.key_pressed(Key::F6),
