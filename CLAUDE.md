@@ -5,7 +5,7 @@ Cycle-accurate Acorn Atom emulator in Rust (eframe/egui, cpal). Licence GPL-2.0-
 
 ## The 6502 is a separate crate
 
-The CPU is **`m6502` on crates.io** (`m6502 = { version = "0.2", features = ["serde"] }`),
+The CPU is **`m6502` on crates.io** (`m6502 = { version = "0.4", features = ["serde"] }`),
 source at https://github.com/harrowm/m6502 (local copy: `~/m6502`). `src/lib.rs`
 re-exports it as `cpu`. Do not put CPU code back in this repo. To change the CPU:
 work in `~/m6502`, publish a new version there, then `cargo update -p m6502` here.
@@ -49,3 +49,12 @@ hardware it models. `coverage-floors.txt` holds per-module minimum coverage; flo
 - They/them for people whose pronouns are unstated.
 - When the owner is away, make sensible decisions and document them (commit messages/README).
 - Keep README accurate (it is reviewed closely) and the test-count badge honest.
+
+## Gotchas
+
+- **Host keys are tracked by physical position** (`ui::logic::PhysicalKeys`), not egui's
+  `keys_down`: egui names a key by what it types (Shift+1 is `Exclamationmark`, which has no
+  binding). Use `physical_key.unwrap_or(key)` for anything keyboard-related.
+- **Tag the version commit, not HEAD after `git pull --rebase`**: CI's `[skip ci]` badge commit
+  may be on top, and a tag there starts no Release run (v0.1.15 is tagged that way; harmless).
+  If macOS jobs are cancelled after 15 min (no runner), `gh run rerun <id> --failed`.
