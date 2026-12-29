@@ -17,7 +17,7 @@ cargo is not on PATH in the Bash tool; use
 `export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"`.
 
 ```sh
-cargo test                                # ~608 tests
+cargo test                                # ~624 tests
 cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
 ./scripts/make_all_games.sh               # game disks the tests/software.rs tests need
 ./scripts/check_coverage.sh               # after: cargo llvm-cov --no-report
@@ -44,11 +44,17 @@ hardware it models. `coverage-floors.txt` holds per-module minimum coverage; flo
 
 - Commit/push/release only when asked (or told to proceed autonomously). Never publish to
   crates.io without being asked. Never send the owner's email to external services.
-- End commits with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Write commit
+- Approval for one action does not carry to the next; publishing to crates.io needs an explicit
+  ask each time (it cannot be undone).
+- End commits with a `Co-Authored-By: Claude <model> <noreply@anthropic.com>` line. Write commit
   messages with `git commit -F file`: backticks in `-m "..."` get executed by the shell.
 - They/them for people whose pronouns are unstated.
 - When the owner is away, make sensible decisions and document them (commit messages/README).
-- Keep README accurate (it is reviewed closely) and the test-count badge honest.
+- Keep README accurate (it is reviewed closely), with runnable (doctested) examples, and the
+  test-count badge honest.
+- m6502 stays MIT OR Apache-2.0.
+- `~/electron-rs` (Acorn Electron emulator) and `~/m6502` are worked in separate sessions: don't
+  edit them from here unless asked, and check `git status` there first.
 
 ## Gotchas
 
@@ -58,3 +64,20 @@ hardware it models. `coverage-floors.txt` holds per-module minimum coverage; flo
 - **Tag the version commit, not HEAD after `git pull --rebase`**: CI's `[skip ci]` badge commit
   may be on top, and a tag there starts no Release run (v0.1.15 is tagged that way; harmless).
   If macOS jobs are cancelled after 15 min (no runner), `gh run rerun <id> --failed`.
+- `cargo run --release atom-rs` passes `atom-rs` as the ROM folder ("can't find ROMs"); run with
+  no args or `-- /path/to/roms`.
+- macOS sed lacks GNU `0,/re/`; use `python3 -I` for multi-line edits.
+- `cargo login` reads the token from stdin. Pushing workflow files needs `gh`'s `workflow` scope.
+- An m6502 release is: bump version, push, `cargo publish`, tag `vX.Y.Z`.
+
+## Parked ideas (nothing started; all would be work in `~/m6502`)
+
+m6502 is meant to be a popular general crate shared by several emulators (a BBC Model B
+emulator is a later idea).
+
+- Trace-line formatter: nestest layout by default, configurable `TraceFormat` (case, `A:`/`A=`,
+  flags, operand annotations, cycle column, HuC6280 MPRs). Only the nestest, Mesen, MAME and
+  VICE layouts were verified, not Altirra, b-em or Mednafen. `disasm::disassemble(_for)` exists.
+- README doctests of machine-specific RDY/SO uses (C64 badline, NES DMC DMA, 2600 WSYNC, 1541
+  SO). Verify cycle numbers first.
+- Re-measure the README bench figure ("about 120x") on a quiet machine.
