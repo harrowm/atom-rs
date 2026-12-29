@@ -1,18 +1,18 @@
 # atom-rs: an Acorn Atom emulator in Rust
 
 [![CI](https://github.com/harrowm/atom-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/harrowm/atom-rs/actions/workflows/ci.yml)
-[![Licence: GPL v2](https://img.shields.io/badge/licence-GPL--2.0--only-blue.svg)](https://github.com/harrowm/atom-rs/blob/master/LICENSE)
-![Tests](https://raw.githubusercontent.com/harrowm/atom-rs/master/badges/tests.svg)
-![Coverage](https://raw.githubusercontent.com/harrowm/atom-rs/master/badges/coverage.svg)
+[![Licence: GPL v2](https://img.shields.io/badge/licence-GPL--2.0--only-blue.svg)](https://github.com/harrowm/atom-rs/blob/main/LICENSE)
+![Tests](https://raw.githubusercontent.com/harrowm/atom-rs/main/badges/tests.svg)
+![Coverage](https://raw.githubusercontent.com/harrowm/atom-rs/main/badges/coverage.svg)
 ![Rust 2024](https://img.shields.io/badge/rust-2024%20edition-orange.svg)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/harrowm/atom-rs/master/docs/chuckie-egg.png" alt="Chuckie Egg running in atom-rs" width="640"><br>
+  <img src="https://raw.githubusercontent.com/harrowm/atom-rs/main/docs/chuckie-egg.png" alt="Chuckie Egg running in atom-rs" width="640"><br>
   <em>Chuckie Egg, loaded from the Atom Software Archive through the emulated AtoMMC SD card.</em>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/harrowm/atom-rs/master/docs/debugger.jpg" alt="The debugger windows" width="900"><br>
+  <img src="https://raw.githubusercontent.com/harrowm/atom-rs/main/docs/debugger.jpg" alt="The debugger windows" width="900"><br>
   <em>The debugger: memory, disassembly, CPU, breakpoints, chip registers, instruction history and the command box, each in its own window.</em>
 </p>
 
@@ -668,7 +668,7 @@ Dormann, and Bruce Clark. The SID chip is the `sidera` crate (MIT).
 ## Licence
 
 Licensed under the **GNU General Public License, version 2 only** (see
-[`LICENSE`](https://github.com/harrowm/atom-rs/blob/master/LICENSE)). This follows from Atomulator, which states "licensed
+[`LICENSE`](https://github.com/harrowm/atom-rs/blob/main/LICENSE)). This follows from Atomulator, which states "licensed
 under the GPL" and ships the version 2 text with no "or later" grant.
 
 The software archive downloaded by `scripts/get_archive.sh` is not part of this

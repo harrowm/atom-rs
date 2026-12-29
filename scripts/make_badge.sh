@@ -8,7 +8,7 @@
 # well, the value is shown as it is, and the right-hand colour reflects it when
 # the value is a percentage (green from 80, yellow from 60, red below).
 #
-# CI runs this after the tests pass on master, with the real count, and commits
+# CI runs this after the tests pass on main, with the real count, and commits
 # the result if it changed. (shields.io cannot read a private repository, and
 # this needs no secrets.)
 set -euo pipefail

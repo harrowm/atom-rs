@@ -6,7 +6,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -61,7 +61,7 @@ jobs:
             test.log >> "$GITHUB_STEP_SUMMARY"
 
       # Keep badges/tests.svg (shown in the README) in step with the real count.
-      # Only on master, and only when the count changed. A commit made with the
+      # Only on main, and only when the count changed. A commit made with the
       # built-in token does not start another run.
       #
       # It is cosmetic, so it must never turn a good build red: a push that
@@ -69,7 +69,7 @@ jobs:
       # it still fails the step is allowed to fail (continue-on-error) and the
       # badge simply catches up on the next run.
       - name: Update the test-count badge
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
         run: |
           passed=$(awk '/^test result/ { p += $4 } END { print p }' test.log)
@@ -83,7 +83,7 @@ jobs:
           git add badges/tests.svg
           git commit -m "Update test badge ($passed passed) [skip ci]"
           for attempt in 1 2 3; do
-            git pull --rebase origin master && git push && exit 0
+            git pull --rebase origin main && git push && exit 0
             echo "Push attempt $attempt failed; trying again shortly."
             sleep $((attempt * 5))
           done
@@ -125,10 +125,10 @@ jobs:
         run: |
           { echo "### Coverage"; echo; echo '```'; cat coverage.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      # Like the test-count badge: only on master, only when it changed, and
+      # Like the test-count badge: only on main, only when it changed, and
       # never able to turn a good build red.
       - name: Update the coverage badge
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
         run: |
           total=$(awk '/^TOTAL/ { gsub("%", "", $2); printf "%d", $2 }' coverage.txt)
@@ -142,7 +142,7 @@ jobs:
           git add badges/coverage.svg
           git commit -m "Update coverage badge (${total}%) [skip ci]"
           for attempt in 1 2 3; do
-            git pull --rebase origin master && git push && exit 0
+            git pull --rebase origin main && git push && exit 0
             echo "Push attempt $attempt failed; trying again shortly."
             sleep $((attempt * 5))
           done
